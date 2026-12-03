@@ -711,6 +711,7 @@ struct video_show_overscan final : public validator_video_loaded {
 
 struct video_rulers final : public validator_video_loaded {
 	CMD_NAME("video/rulers")
+	CMD_ICON(visual_rulers)
 	STR_MENU("Show &Rulers and Guides")
 	STR_DISP("Show Rulers and Guides")
 	STR_HELP("Show rulers along the video, in script coordinates. Drag from a ruler onto the video to add a guide line")
