@@ -168,6 +168,8 @@ public:
 	virtual void SetToolbar(wxToolBar *) { }
 	virtual void SetSubTool(int subtool) { }
 	virtual int GetSubTool() { return 0; }
+	/// Is the mouse over one of the tool's handles?
+	virtual bool IsHoveringFeature() const { return false; }
 	virtual ~VisualToolBase() = default;
 };
 
@@ -208,6 +210,11 @@ protected:
 
 	/// Topmost feature under the mouse; generally only valid during a drag
 	FeatureType *active_feature = nullptr;
+
+public:
+	bool IsHoveringFeature() const override { return active_feature != nullptr; }
+
+protected:
 	/// List of features which are drawn and can be clicked on
 	/// List is used here for the iterator invalidation properties
 	feature_list features;

@@ -42,6 +42,10 @@ class VideoBox final : public wxPanel {
 	agi::Context *context;     ///< Project context
 	wxTextCtrl *VideoPosition; ///< Current frame/time
 	wxTextCtrl *VideoSubsPos;  ///< Time relative to the active subtitle line
+	std::vector<wxWindow *> rulers; ///< The rulers and their corner
+
+	/// Show or hide the rulers, following the option
+	void UpdateRulers();
 
 	/// Update VideoPosition and VideoSubsPos
 	void UpdateTimeBoxes();

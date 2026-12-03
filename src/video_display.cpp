@@ -53,8 +53,12 @@
 
 #include <libaegisub/log.h>
 #include <libaegisub/make_unique.h>
+#include <libaegisub/util.h>
 
 #include <algorithm>
+#include <boost/algorithm/string/classification.hpp>
+#include <boost/algorithm/string/split.hpp>
+#include <cmath>
 #include <cstdint>
 #include <wx/combobox.h>
 #include <wx/menu.h>
@@ -122,7 +126,9 @@ VideoDisplay::VideoDisplay(wxToolBar *toolbar, bool freeSize, wxComboBox *zoomBo
 	connections = agi::signal::make_vector({
 		con->project->AddVideoProviderListener(&VideoDisplay::UpdateSize, this),
 		con->videoController->AddARChangeListener(&VideoDisplay::UpdateSize, this),
+		con->ass->AddCommitListener(&VideoDisplay::OnCommit, this),
 	});
+	LoadGuides();
 
 	Bind(wxEVT_PAINT, std::bind(&VideoDisplay::Render, this));
 	Bind(wxEVT_SIZE, &VideoDisplay::OnSizeEvent, this);
@@ -245,6 +251,9 @@ void VideoDisplay::Render() try {
 		}
 	}
 
+	if (OPT_GET("Video/Rulers")->GetBool())
+		DrawGuides();
+
 	if ((mouse_pos || !autohideTools->GetBool()) && tool)
 		tool->Draw();
 
@@ -343,6 +352,7 @@ void VideoDisplay::PositionVideo() {
 		tool->SetDisplayArea(viewport_left / scale_factor, viewport_top / scale_factor,
 		                     viewport_width / scale_factor, viewport_height / scale_factor);
 	}
+	ViewChanged();
 	Render();
 }
 
@@ -412,9 +422,11 @@ void VideoDisplay::OnMouseEvent(wxMouseEvent& event) {
 		pan_last_pos = event.GetPosition();
 
 		PositionVideo();
-    }
+	}
 
-	///
+	ViewChanged();
+	if (HandleGuideMouse(event))
+		return;
 
 	if (tool)
 		tool->OnMouseEvent(event);
@@ -422,6 +434,11 @@ void VideoDisplay::OnMouseEvent(wxMouseEvent& event) {
 
 void VideoDisplay::OnMouseLeave(wxMouseEvent& event) {
 	mouse_pos = Vector2D();
+	ViewChanged();
+	if (guide_hover_axis >= 0 && guide_drag.first < 0) {
+		SetCursor(cursor_before_guide);
+		guide_hover_axis = -1;
+	}
 	if (tool)
 		tool->OnMouseEvent(event);
 }
@@ -561,4 +578,160 @@ void VideoDisplay::Unload() {
 	tool.reset();
 	glContext.reset();
 	pending_frame.reset();
+}
+
+void VideoDisplay::OnCommit(int type) {
+	if (type == AssFile::COMMIT_NEW)
+		LoadGuides();
+	if (type == AssFile::COMMIT_NEW || type & AssFile::COMMIT_SCRIPTINFO)
+		ViewChanged();
+}
+
+void VideoDisplay::LoadGuides() {
+	guides[0].clear();
+	guides[1].clear();
+	guide_drag = {-1, 0};
+
+	std::vector<std::string> tokens;
+	boost::split(tokens, con->ass->Properties.video_guides, boost::is_any_of(";"));
+	for (auto const& token : tokens) {
+		double value;
+		if (token.size() > 1 && (token[0] == 'x' || token[0] == 'y') && agi::util::try_parse(token.substr(1), &value))
+			guides[token[0] == 'y'].push_back(value);
+	}
+	ViewChanged();
+	Render();
+}
+
+void VideoDisplay::SaveGuides() {
+	std::string value;
+	for (int axis : {0, 1}) {
+		for (double guide : guides[axis]) {
+			if (!value.empty()) value += ';';
+			value += (axis ? 'y' : 'x') + float_to_string(guide);
+		}
+	}
+	con->ass->Properties.video_guides = value;
+}
+
+int VideoDisplay::ScriptResolution(int axis) const {
+	int script_w, script_h;
+	con->ass->GetResolution(script_w, script_h);
+	return axis ? script_h : script_w;
+}
+
+double VideoDisplay::WindowToScript(int axis, double window) const {
+	double pos = double(axis ? viewport_top : viewport_left) / scale_factor;
+	double size = double(axis ? viewport_height : viewport_width) / scale_factor;
+	return size > 0 ? (window - pos) * ScriptResolution(axis) / size : 0;
+}
+
+double VideoDisplay::ScriptToWindow(int axis, double script) const {
+	double pos = double(axis ? viewport_top : viewport_left) / scale_factor;
+	double size = double(axis ? viewport_height : viewport_width) / scale_factor;
+	return script * size / ScriptResolution(axis) + pos;
+}
+
+void VideoDisplay::DrawGuides() const {
+	int client_w, client_h;
+	GetClientSize(&client_w, &client_h);
+
+	// A light line on a dark one, to stand out on any picture
+	OpenGLWrapper gl;
+	for (auto const& pass : {std::make_pair(*wxBLACK, 3), std::make_pair(wxColour(0, 220, 255), 1)}) {
+		gl.SetLineColour(pass.first, pass.second > 1 ? .6f : 1.f, pass.second);
+		for (double x : guides[0]) {
+			double pos = std::floor(ScriptToWindow(0, x)) + .5;
+			gl.DrawLine(Vector2D(pos, 0), Vector2D(pos, client_h));
+		}
+		for (double y : guides[1]) {
+			double pos = std::floor(ScriptToWindow(1, y)) + .5;
+			gl.DrawLine(Vector2D(0, pos), Vector2D(client_w, pos));
+		}
+	}
+}
+
+std::pair<int, size_t> VideoDisplay::GuideAt(Vector2D point) const {
+	std::pair<int, size_t> found{-1, 0};
+	double best = 4; // pixels
+	for (int axis : {0, 1}) {
+		for (size_t i = 0; i < guides[axis].size(); ++i) {
+			double distance = std::abs(ScriptToWindow(axis, guides[axis][i]) - (axis ? point.Y() : point.X()));
+			if (distance <= best) {
+				best = distance;
+				found = {axis, i};
+			}
+		}
+	}
+	return found;
+}
+
+bool VideoDisplay::HandleGuideMouse(wxMouseEvent& event) {
+	Vector2D pos = event.GetPosition();
+	if (guide_drag.first >= 0) {
+		int axis = guide_drag.first;
+		if (event.LeftIsDown()) {
+			MoveGuide(axis, guide_drag.second, axis ? pos.Y() : pos.X());
+			return true;
+		}
+		// Dropped out of the display, e.g. back on a ruler: remove it
+		wxSize size = GetClientSize();
+		bool outside = pos.X() < 0 || pos.Y() < 0 || pos.X() >= size.GetWidth() || pos.Y() >= size.GetHeight();
+		auto drag = guide_drag;
+		guide_drag = {-1, 0};
+		if (HasCapture())
+			ReleaseMouse();
+		EndGuideMove(drag.first, drag.second, outside);
+		return true;
+	}
+
+	if (!OPT_GET("Video/Rulers")->GetBool() || panning)
+		return false;
+
+	// The visual tool's handles take precedence
+	auto hover = tool && tool->IsHoveringFeature() ? std::make_pair(-1, size_t(0)) : GuideAt(pos);
+	if (hover.first != guide_hover_axis) {
+		if (guide_hover_axis < 0)
+			cursor_before_guide = GetCursor();
+		SetCursor(hover.first < 0 ? cursor_before_guide : wxCursor(hover.first ? wxCURSOR_SIZENS : wxCURSOR_SIZEWE));
+		guide_hover_axis = hover.first;
+	}
+
+	if (hover.first >= 0 && event.LeftDown()) {
+		guide_drag = hover;
+		CaptureMouse();
+		return true;
+	}
+	return false;
+}
+
+size_t VideoDisplay::AddGuide(int axis, double script) {
+	guides[axis].push_back(std::round(script));
+	ViewChanged();
+	Render();
+	return guides[axis].size() - 1;
+}
+
+void VideoDisplay::MoveGuide(int axis, size_t index, double window) {
+	if (index >= guides[axis].size()) return;
+	guides[axis][index] = std::round(WindowToScript(axis, window));
+	ViewChanged();
+	Render();
+}
+
+void VideoDisplay::EndGuideMove(int axis, size_t index, bool remove) {
+	if (remove && index < guides[axis].size())
+		guides[axis].erase(guides[axis].begin() + index);
+	SaveGuides();
+	ViewChanged();
+	Render();
+}
+
+void VideoDisplay::ClearGuides() {
+	guides[0].clear();
+	guides[1].clear();
+	guide_drag = {-1, 0};
+	SaveGuides();
+	ViewChanged();
+	Render();
 }

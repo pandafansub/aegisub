@@ -709,6 +709,40 @@ struct video_show_overscan final : public validator_video_loaded {
 	}
 };
 
+struct video_rulers final : public validator_video_loaded {
+	CMD_NAME("video/rulers")
+	STR_MENU("Show &Rulers and Guides")
+	STR_DISP("Show Rulers and Guides")
+	STR_HELP("Show rulers along the video, in script coordinates. Drag from a ruler onto the video to add a guide line")
+	CMD_TYPE(COMMAND_VALIDATE | COMMAND_TOGGLE)
+
+	bool IsActive(const agi::Context *) override {
+		return OPT_GET("Video/Rulers")->GetBool();
+	}
+
+	void operator()(agi::Context *c) override {
+		OPT_SET("Video/Rulers")->SetBool(!OPT_GET("Video/Rulers")->GetBool());
+		c->videoDisplay->Render();
+	}
+};
+
+struct video_guides_clear final : public Command {
+	CMD_NAME("video/guides/clear")
+	STR_MENU("&Clear Guides")
+	STR_DISP("Clear Guides")
+	STR_HELP("Remove all the guide lines from the video")
+	CMD_TYPE(COMMAND_VALIDATE)
+
+	bool Validate(const agi::Context *c) override {
+		return c->project->VideoProvider() && OPT_GET("Video/Rulers")->GetBool()
+			&& (!c->videoDisplay->GetGuides(0).empty() || !c->videoDisplay->GetGuides(1).empty());
+	}
+
+	void operator()(agi::Context *c) override {
+		c->videoDisplay->ClearGuides();
+	}
+};
+
 class video_zoom_100: public validator_video_attached {
 public:
 	CMD_NAME("video/zoom/100")
@@ -840,6 +874,8 @@ namespace cmd {
 		reg(agi::make_unique<video_play>());
 		reg(agi::make_unique<video_play_line>());
 		reg(agi::make_unique<video_show_overscan>());
+		reg(agi::make_unique<video_rulers>());
+		reg(agi::make_unique<video_guides_clear>());
 		reg(agi::make_unique<video_stop>());
 		reg(agi::make_unique<video_zoom_100>());
 		reg(agi::make_unique<video_zoom_200>());

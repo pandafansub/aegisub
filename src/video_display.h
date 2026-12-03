@@ -123,6 +123,28 @@ class VideoDisplay final : public wxGLCanvas {
 	int scale_factor;
 	agi::signal::Connection scale_factor_connection;
 
+	/// Guide lines in script coordinates: guides[0] are vertical lines at
+	/// these x, guides[1] horizontal lines at these y
+	std::vector<double> guides[2];
+	/// The guide being dragged on the display, as {axis, index}; axis -1 if none
+	std::pair<int, size_t> guide_drag{-1, 0};
+	/// The axis of the guide under the mouse; -1 if none
+	int guide_hover_axis = -1;
+	/// The cursor to restore when the mouse leaves a guide
+	wxCursor cursor_before_guide;
+
+	/// The view (position, zoom, mouse, guides) changed; for the rulers
+	agi::signal::Signal<> ViewChanged;
+
+	void OnCommit(int type);
+	void LoadGuides();
+	void SaveGuides();
+	void DrawGuides() const;
+	/// The guide within a few pixels of a point in window coordinates; axis -1 if none
+	std::pair<int, size_t> GuideAt(Vector2D point) const;
+	/// Handle the mouse for moving guides; true if the event was used
+	bool HandleGuideMouse(wxMouseEvent& event);
+
 	/// @brief Draw an overscan mask
 	/// @param horizontal_percent The percent of the video reserved horizontally
 	/// @param vertical_percent The percent of the video reserved vertically
@@ -189,4 +211,25 @@ public:
 
 	/// Discard all OpenGL state
 	void Unload();
+
+	/// Rulers and guides. Window coordinates are the display's client
+	/// coordinates; axis 0 is x and axis 1 is y.
+	/// Is there a video in the display?
+	bool HasVideo() const { return viewport_width > 0 && viewport_height > 0; }
+	/// The script's resolution along an axis
+	int ScriptResolution(int axis) const;
+	/// Convert a coordinate along an axis between window and script coordinates
+	double WindowToScript(int axis, double window) const;
+	double ScriptToWindow(int axis, double script) const;
+	/// The last position of the mouse over the display, or a null vector if it isn't over it
+	Vector2D GetMouseWindowPosition() const { return mouse_pos; }
+	std::vector<double> const& GetGuides(int axis) const { return guides[axis]; }
+	/// Add a guide at a script coordinate; returns its index for MoveGuide
+	size_t AddGuide(int axis, double script);
+	/// Move a guide to a window coordinate, rounded to a whole script coordinate
+	void MoveGuide(int axis, size_t index, double window);
+	/// Finish moving a guide, removing it instead if remove is set
+	void EndGuideMove(int axis, size_t index, bool remove);
+	void ClearGuides();
+	DEFINE_SIGNAL_ADDERS(ViewChanged, AddViewChangeListener)
 };

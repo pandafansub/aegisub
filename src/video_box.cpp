@@ -40,10 +40,12 @@
 #include "selection_controller.h"
 #include "video_controller.h"
 #include "video_display.h"
+#include "video_ruler.h"
 #include "video_slider.h"
 
 #include <boost/range/algorithm/binary_search.hpp>
 #include <wx/combobox.h>
+#include <wx/settings.h>
 #include <wx/sizer.h>
 #include <wx/statline.h>
 #include <wx/textctrl.h>
@@ -79,9 +81,24 @@ VideoBox::VideoBox(wxWindow *parent, bool isDetached, agi::Context *context)
 	toolbarSizer->Add(visualToolBar, wxSizerFlags(1));
 	toolbarSizer->Add(visualSubToolBar, wxSizerFlags());
 
+	// Rulers above and left of the video
+	auto corner = new wxWindow(this, -1);
+	corner->SetMinSize(wxSize(1, 1));
+	corner->SetBackgroundColour(wxSystemSettings::GetColour(wxSYS_COLOUR_BTNFACE));
+	rulers = {corner, new VideoRuler(this, videoDisplay, 0), new VideoRuler(this, videoDisplay, 1)};
+	auto displaySizer = new wxFlexGridSizer(2, 2, 0, 0);
+	displaySizer->Add(corner, wxSizerFlags().Expand());
+	displaySizer->Add(rulers[1], wxSizerFlags().Expand());
+	displaySizer->Add(rulers[2], wxSizerFlags().Expand());
+	displaySizer->Add(videoDisplay, wxSizerFlags().Expand());
+	if (isDetached) {
+		displaySizer->AddGrowableRow(1);
+		displaySizer->AddGrowableCol(1);
+	}
+
 	auto topSizer = new wxBoxSizer(wxHORIZONTAL);
 	topSizer->Add(toolbarSizer, 0, wxEXPAND);
-	topSizer->Add(videoDisplay, isDetached, isDetached ? wxEXPAND : 0);
+	topSizer->Add(displaySizer, isDetached, isDetached ? wxEXPAND : 0);
 
 	auto videoBottomSizer = new wxBoxSizer(wxHORIZONTAL);
 	videoBottomSizer->Add(mainToolbar, wxSizerFlags(0).Center());
@@ -97,6 +114,7 @@ VideoBox::VideoBox(wxWindow *parent, bool isDetached, agi::Context *context)
 	SetSizer(VideoSizer);
 
 	UpdateTimeBoxes();
+	UpdateRulers();
 
 	connections = agi::signal::make_vector({
 		context->ass->AddCommitListener(&VideoBox::UpdateTimeBoxes, this),
@@ -105,7 +123,16 @@ VideoBox::VideoBox(wxWindow *parent, bool isDetached, agi::Context *context)
 		context->project->AddVideoProviderListener(&VideoBox::UpdateTimeBoxes, this),
 		context->selectionController->AddSelectionListener(&VideoBox::UpdateTimeBoxes, this),
 		context->videoController->AddSeekListener(&VideoBox::UpdateTimeBoxes, this),
+		OPT_SUB("Video/Rulers", [=](agi::OptionValue const&) { UpdateRulers(); }),
 	});
+}
+
+void VideoBox::UpdateRulers() {
+	bool show = OPT_GET("Video/Rulers")->GetBool();
+	for (auto ruler : rulers)
+		ruler->Show(show);
+	Layout();
+	GetParent()->Layout();
 }
 
 void VideoBox::UpdateTimeBoxes() {
