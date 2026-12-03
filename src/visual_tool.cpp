@@ -204,8 +204,16 @@ void VisualTool<FeatureType>::OnMouseEvent(wxMouseEvent &event) {
 	if (dragging) {
 		// continue drag
 		if (event.LeftIsDown()) {
+			// The handle being dragged snaps; the other selected ones move with it
+			Vector2D delta = mouse_pos - drag_start;
+			if (shift_down)
+				delta = delta.SingleAxis();
+			if (active_feature) {
+				const Vector2D start = active_feature->DragStart();
+				delta = parent->Snap(start + delta, !shift_down || delta.X() != 0, !shift_down || delta.Y() != 0) - start;
+			}
 			for (auto sel : sel_features)
-				sel->UpdateDrag(mouse_pos - drag_start, shift_down);
+				sel->UpdateDrag(delta, false);
 			for (auto sel : sel_features)
 				UpdateDrag(sel);
 			Commit();
@@ -213,6 +221,7 @@ void VisualTool<FeatureType>::OnMouseEvent(wxMouseEvent &event) {
 		// end drag
 		else {
 			dragging = false;
+			parent->EndSnap();
 
 			// mouse didn't move, fiddle with selection
 			if (active_feature && !active_feature->HasMoved()) {

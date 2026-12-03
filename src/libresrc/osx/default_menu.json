@@ -172,6 +172,7 @@
         { "submenu" : "main/video/override ar", "text" : "Override &AR" },
         { "command" : "video/show_overscan" },
         { "command" : "video/rulers" },
+        { "command" : "video/snap" },
         { "command" : "video/guides/clear" },
         {},
         { "command" : "video/jump" },
@@ -251,6 +252,7 @@
         { "command" : "video/pan_reset" },
         {},
         { "command" : "video/rulers" },
+        { "command" : "video/snap" },
         { "command" : "video/guides/clear" }
     ]
 }

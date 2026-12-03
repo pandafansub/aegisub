@@ -132,6 +132,9 @@ class VideoDisplay final : public wxGLCanvas {
 	int guide_hover_axis = -1;
 	/// The cursor to restore when the mouse leaves a guide
 	wxCursor cursor_before_guide;
+	/// What the last Snap snapped to on each axis, in script coordinates, if anything
+	double snapped[2] = {0, 0};
+	bool is_snapped[2] = {false, false};
 
 	/// The view (position, zoom, mouse, guides) changed; for the rulers
 	agi::signal::Signal<> ViewChanged;
@@ -231,5 +234,10 @@ public:
 	/// Finish moving a guide, removing it instead if remove is set
 	void EndGuideMove(int axis, size_t index, bool remove);
 	void ClearGuides();
+	/// Snap a point in window coordinates, on the axes asked for, to the
+	/// nearest guide or edge or centre of the video within a few pixels, when
+	/// snapping is on. What it snapped to is highlighted until EndSnap.
+	Vector2D Snap(Vector2D point, bool x, bool y);
+	void EndSnap();
 	DEFINE_SIGNAL_ADDERS(ViewChanged, AddViewChangeListener)
 };

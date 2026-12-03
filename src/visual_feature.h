@@ -86,4 +86,7 @@ public:
 
 	/// Has this feature actually moved since a drag was last started?
 	bool HasMoved() const;
+
+	/// Position before the last drag operation began
+	Vector2D DragStart() const { return start; }
 };

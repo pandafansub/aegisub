@@ -651,6 +651,53 @@ void VideoDisplay::DrawGuides() const {
 			gl.DrawLine(Vector2D(0, pos), Vector2D(client_w, pos));
 		}
 	}
+
+	// What the handle being dragged snapped to
+	for (auto const& pass : {std::make_pair(*wxBLACK, 4), std::make_pair(wxColour(255, 0, 128), 2)}) {
+		gl.SetLineColour(pass.first, 1.f, pass.second);
+		if (is_snapped[0]) {
+			double pos = std::floor(ScriptToWindow(0, snapped[0])) + .5;
+			gl.DrawLine(Vector2D(pos, 0), Vector2D(pos, client_h));
+		}
+		if (is_snapped[1]) {
+			double pos = std::floor(ScriptToWindow(1, snapped[1])) + .5;
+			gl.DrawLine(Vector2D(0, pos), Vector2D(client_w, pos));
+		}
+	}
+}
+
+Vector2D VideoDisplay::Snap(Vector2D point, bool x, bool y) {
+	is_snapped[0] = is_snapped[1] = false;
+	if (!OPT_GET("Video/Rulers")->GetBool() || !OPT_GET("Video/Snap")->GetBool())
+		return point;
+
+	double coords[] = {point.X(), point.Y()};
+	const bool axes[] = {x, y};
+	for (int axis : {0, 1}) {
+		if (!axes[axis]) continue;
+		const double size = ScriptResolution(axis);
+		std::vector<double> targets = guides[axis];
+		targets.insert(targets.end(), {0., size / 2, size});
+
+		double best = 8; // pixels
+		for (double target : targets) {
+			const double distance = std::abs(ScriptToWindow(axis, target) - coords[axis]);
+			if (distance <= best) {
+				best = distance;
+				snapped[axis] = target;
+				is_snapped[axis] = true;
+			}
+		}
+		if (is_snapped[axis])
+			coords[axis] = ScriptToWindow(axis, snapped[axis]);
+	}
+	return Vector2D(coords[0], coords[1]);
+}
+
+void VideoDisplay::EndSnap() {
+	if (!is_snapped[0] && !is_snapped[1]) return;
+	is_snapped[0] = is_snapped[1] = false;
+	Render();
 }
 
 std::pair<int, size_t> VideoDisplay::GuideAt(Vector2D point) const {

@@ -727,6 +727,27 @@ struct video_rulers final : public validator_video_loaded {
 	}
 };
 
+struct video_snap final : public Command {
+	CMD_NAME("video/snap")
+	CMD_ICON(visual_snap)
+	STR_MENU("S&nap to Guides")
+	STR_DISP("Snap to Guides")
+	STR_HELP("Snap the handle being dragged to the guides and to the edges and centre of the video")
+	CMD_TYPE(COMMAND_VALIDATE | COMMAND_TOGGLE)
+
+	bool Validate(const agi::Context *c) override {
+		return c->project->VideoProvider() && OPT_GET("Video/Rulers")->GetBool();
+	}
+
+	bool IsActive(const agi::Context *) override {
+		return OPT_GET("Video/Snap")->GetBool();
+	}
+
+	void operator()(agi::Context *) override {
+		OPT_SET("Video/Snap")->SetBool(!OPT_GET("Video/Snap")->GetBool());
+	}
+};
+
 struct video_guides_clear final : public Command {
 	CMD_NAME("video/guides/clear")
 	STR_MENU("&Clear Guides")
@@ -876,6 +897,7 @@ namespace cmd {
 		reg(agi::make_unique<video_play_line>());
 		reg(agi::make_unique<video_show_overscan>());
 		reg(agi::make_unique<video_rulers>());
+		reg(agi::make_unique<video_snap>());
 		reg(agi::make_unique<video_guides_clear>());
 		reg(agi::make_unique<video_stop>());
 		reg(agi::make_unique<video_zoom_100>());
