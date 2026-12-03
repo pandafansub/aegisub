@@ -31,6 +31,7 @@
 
 #include "command.h"
 
+#include "../ai.h"
 #include "../ass_dialogue.h"
 #include "../async_video_provider.h"
 #include "../audio_box.h"
@@ -38,6 +39,8 @@
 #include "../audio_karaoke.h"
 #include "../audio_timing.h"
 #include "../compat.h"
+#include "../dialog_progress.h"
+#include "../format.h"
 #include "../include/aegisub/context.h"
 #include "../libresrc/libresrc.h"
 #include "../options.h"
@@ -47,8 +50,11 @@
 #include "../video_controller.h"
 
 #include <libaegisub/audio/provider.h>
+#include <libaegisub/fs.h>
 #include <libaegisub/make_unique.h>
 #include <libaegisub/io.h>
+
+#include <wx/msgdlg.h>
 
 namespace {
 	using cmd::Command;
@@ -196,6 +202,45 @@ struct audio_save_clip final : public Command {
 		}
 
 		agi::SaveAudioClip(*c->project->AudioProvider(), filename, start, end);
+	}
+};
+
+struct audio_extract_vocals final : public validate_audio_open {
+	CMD_NAME("audio/extract_vocals")
+	STR_MENU("E&xtract Vocals")
+	STR_DISP("Extract Vocals")
+	STR_HELP("Separate the vocals from the audio with an AI model, save them next to the video and open them")
+
+	void operator()(agi::Context *c) override {
+		// Next to the video, else next to the audio; dummy video and audio have no real path
+		agi::fs::path source = c->project->VideoName();
+		if (!source.is_absolute())
+			source = c->project->AudioName();
+		if (!source.is_absolute()) {
+			wxMessageBox(_("Extracting the vocals needs a video or audio file to save them next to."), _("Extract Vocals"), wxOK | wxICON_ERROR, c->parent);
+			return;
+		}
+		auto output = source.parent_path() / agi::fs::path(source.stem().string() + ".vocals.flac");
+
+		if (agi::fs::FileExists(output)) {
+			int answer = wxMessageBox(fmt_tl("%s already exists.\n\nOpen it instead of extracting the vocals again?", to_wx(output.filename().string())),
+				_("Extract Vocals"), wxYES_NO | wxCANCEL | wxICON_QUESTION, c->parent);
+			if (answer == wxCANCEL) return;
+			if (answer == wxYES) {
+				c->project->LoadAudio(output);
+				return;
+			}
+		}
+
+		bool done = false;
+		DialogProgress progress(c->parent, _("Extract Vocals"));
+		progress.Run([&](agi::ProgressSink *ps) {
+			done = ai::ExtractVocals(*c->project->AudioProvider(), output, ps);
+			// Close by itself on success; errors stay visible in the log
+			if (done) ps->SetStayOpen(false);
+		});
+		if (done)
+			c->project->LoadAudio(output);
 	}
 };
 
@@ -571,6 +616,7 @@ namespace cmd {
 		reg(agi::make_unique<audio_play_to_end>());
 		reg(agi::make_unique<audio_play_toggle>());
 		reg(agi::make_unique<audio_save_clip>());
+		reg(agi::make_unique<audio_extract_vocals>());
 		reg(agi::make_unique<audio_scroll_left>());
 		reg(agi::make_unique<audio_scroll_right>());
 		reg(agi::make_unique<audio_stop>());

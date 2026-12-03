@@ -57,6 +57,15 @@
 #include <wx/treebook.h>
 
 namespace {
+/// File dialog filter for picking a Python interpreter
+wxString PythonWildcard() {
+#ifdef __WXMSW__
+	return _("Programs") + " (*.exe)|*.exe";
+#else
+	return _("All Files") + " (*)|*";
+#endif
+}
+
 /// General preferences page
 void General(wxTreebook *book, Preferences *parent) {
 	auto p = new OptionPage(book, parent, _("General"));
@@ -363,12 +372,32 @@ void Automation(wxTreebook *book, Preferences *parent) {
 	p->OptionChoice(general, _("Autoreload on Export"), ar_choice, "Automation/Autoreload Mode");
 
 	auto python = p->PageSizer(_("Python"));
-#ifdef __WXMSW__
-	const wxString python_wildcard = _("Programs") + " (*.exe)|*.exe";
-#else
-	const wxString python_wildcard = _("All Files") + " (*)|*";
-#endif
-	p->OptionBrowseFile(python, _("Interpreter (empty: python from PATH)"), "Automation/Python Interpreter", python_wildcard);
+	p->OptionBrowseFile(python, _("Interpreter (empty: python from PATH)"), "Automation/Python Interpreter", PythonWildcard());
+
+	p->SetSizerAndFit(p->sizer);
+}
+
+/// AI tools preferences page
+void AI(wxTreebook *book, Preferences *parent) {
+	auto p = new OptionPage(book, parent, _("AI"), OptionPage::PAGE_SUB);
+
+	auto general = p->PageSizer(_("General"));
+	p->OptionBrowseFile(general, _("Python interpreter (empty: environment managed by Aegisub)"), "Tool/AI/Python", PythonWildcard());
+	const wxString device_arr[3] = { "Auto", "GPU", "CPU" };
+	p->OptionChoice(general, _("Device"), wxArrayString(3, device_arr), "Tool/AI/Device");
+
+	auto separation = p->PageSizer(_("Vocal Separation"));
+	const wxString model_arr[4] = {
+		"Kim_Vocal_2.onnx",
+		"UVR-MDX-NET-Voc_FT.onnx",
+		"vocals_mel_band_roformer.ckpt",
+		"model_bs_roformer_ep_317_sdr_12.9755.ckpt",
+	};
+	p->OptionChoice(separation, _("Model"), wxArrayString(4, model_arr), "Tool/AI/Separation Model");
+
+	auto note = new wxStaticText(p, wxID_ANY, _("The first use of an AI tool downloads what it needs into the AI folder of Aegisub's user data. The .onnx (MDX-Net) models are light: about 300 MB in total, and they run on any GPU through DirectML on Windows. The Roformer models separate better but need PyTorch, about 3 GB more, and an NVIDIA GPU to be fast. With your own Python interpreter, only the packages it is missing are installed into it."));
+	note->Wrap(400);
+	p->sizer->Add(note, wxSizerFlags().Border());
 
 	p->SetSizerAndFit(p->sizer);
 }
@@ -807,6 +836,7 @@ Preferences::Preferences(wxWindow *parent): wxDialog(parent, -1, _("Preferences"
 	new Interface_Hotkeys(book, this);
 	Backup(book, this);
 	Automation(book, this);
+	AI(book, this);
 	Advanced(book, this);
 	Advanced_Audio(book, this);
 	Advanced_Video(book, this);

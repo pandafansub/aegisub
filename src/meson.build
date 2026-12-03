@@ -3,6 +3,7 @@ subdir('libresrc')
 aegisub_src = files(
     'MatroskaParser.c',
     'aegisublocale.cpp',
+    'ai.cpp',
     'ass_attachment.cpp',
     'ass_dialogue.cpp',
     'ass_entry.cpp',

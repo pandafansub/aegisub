@@ -44,6 +44,14 @@ if (!(Test-Path luajson)) {
 	git clone https://github.com/harningt/luajson.git
 }
 
+# Python (standalone build, base interpreter of the AI tools' environment)
+if (!(Test-Path python\python.exe)) {
+	$pythonUrl = "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.12.16%2B20261201-x86_64-pc-windows-msvc-install_only.tar.gz"
+	Invoke-WebRequest $pythonUrl -OutFile python.tar.gz -UseBasicParsing
+	tar -xzf python.tar.gz
+	Remove-Item python.tar.gz
+}
+
 # Avisynth
 if (!(Test-Path AviSynthPlus64)) {
 	# Pinned: newer releases no longer ship the x64\Output layout expected by fragment_codecs.iss

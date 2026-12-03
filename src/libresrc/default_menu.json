@@ -190,6 +190,7 @@
         { "command" : "audio/open" },
         { "command" : "audio/open/video" },
         { "command" : "audio/close" },
+        { "command" : "audio/extract_vocals" },
         { "recent" : "Audio" },
         {},
         { "command" : "audio/view/spectrum" },

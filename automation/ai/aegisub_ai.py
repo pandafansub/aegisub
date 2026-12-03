@@ -1,0 +1,596 @@
+"""Helper process for Aegisub's AI features.
+
+Aegisub runs this script and reads one JSON object per line from its
+standard output:
+
+    {"message": str}                 status text for the progress dialog
+    {"progress": n, "total": m}      progress bar position
+    {"indeterminate": true}          progress of unknown length
+    {"log": str}                     a line for the dialog's log
+    {"result": {...}}                the command's result
+    {"error": str}                   the command failed
+
+Everything else libraries print goes to standard error.
+
+Commands:
+    setup FEATURE --root DIR [--device auto|gpu|cpu] [--external]
+        Make sure FEATURE's packages are installed. By default they go in
+        a virtual environment in DIR/envs/FEATURE, created with the
+        interpreter running this script. With --external, the running
+        interpreter is the user's own installation: only missing packages
+        are installed into it. Result: {"python": the interpreter to run
+        FEATURE with}.
+    separate --input WAV --output FILE --model NAME --root DIR [--device ...]
+        Extract the vocals of WAV into FILE (run with setup's interpreter).
+        .onnx models (MDX-Net) need the "separation" feature, the others
+        (Roformer, Demucs) the "roformer" one.
+
+Features:
+    separation  MDX-Net models run with ONNX Runtime (DirectML on Windows).
+                Small download, processes the audio in blocks.
+    roformer    Any model audio-separator supports, run with PyTorch.
+                Better quality, ~3 GB download.
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import traceback
+import urllib.request
+
+# The protocol owns the real standard output
+_protocol = sys.stdout
+sys.stdout = sys.stderr
+
+
+def emit(**fields):
+    _protocol.write(json.dumps(fields) + "\n")
+    _protocol.flush()
+
+
+# Bump a feature's version to make existing installs reinstall it
+# packages: pip requirement per device -> module it provides
+FEATURES = {
+    "separation": {
+        "version": 1,
+        "packages": {
+            "dml": {"onnxruntime-directml": "onnxruntime", "numpy": "numpy", "imageio-ffmpeg": "imageio_ffmpeg"},
+            "cpu": {"onnxruntime": "onnxruntime", "numpy": "numpy", "imageio-ffmpeg": "imageio_ffmpeg"},
+        },
+    },
+    "roformer": {
+        "version": 1,
+        "torch": True,
+        "packages": {
+            # audioread: imported by audio-separator, no longer pulled in by librosa 1.0
+            # soxr<1.2: 1.2 rejects the integer sample rates librosa 1.0 passes when resampling
+            "cuda": {"audio-separator[gpu]": "audio_separator", "audioread": "audioread", "soxr<1.2": "soxr",
+                     "imageio-ffmpeg": "imageio_ffmpeg"},
+            "cpu": {"audio-separator[cpu]": "audio_separator", "audioread": "audioread", "soxr<1.2": "soxr",
+                    "imageio-ffmpeg": "imageio_ffmpeg"},
+        },
+    },
+}
+
+TORCH_INDEX = "https://download.pytorch.org/whl/"
+# PyTorch's CUDA builds, newest first: (minimum CUDA version of the driver, index)
+CUDA_INDEXES = [((13, 2), "cu132"), ((13, 0), "cu130"), ((12, 8), "cu128"), ((12, 6), "cu126")]
+
+UVR_MODELS = "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/"
+UVR_MODEL_DATA = "https://raw.githubusercontent.com/TRvlvr/application_data/main/mdx_model_data/model_data_new.json"
+# MDX-Net parameters (from UVR's model data) of the models Aegisub offers
+MDX_MODELS = {
+    "Kim_Vocal_2.onnx": {"compensate": 1.009, "mdx_n_fft_scale_set": 7680},
+    "UVR-MDX-NET-Voc_FT.onnx": {"compensate": 1.021, "mdx_n_fft_scale_set": 7680},
+}
+
+
+def torch_index(device):
+    """The PyTorch index matching the device and, for CUDA, the driver"""
+    if device != "cuda":
+        return TORCH_INDEX + "cpu"
+    try:
+        out = subprocess.run(["nvidia-smi"], capture_output=True, text=True, errors="replace").stdout
+        m = re.search(r"CUDA (?:UMD )?Version:\s*(\d+)\.(\d+)", out)
+        driver = (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+    except OSError:
+        driver = (0, 0)
+    for minimum, index in CUDA_INDEXES:
+        if driver >= minimum:
+            return TORCH_INDEX + index
+    return TORCH_INDEX + CUDA_INDEXES[-1][1]
+
+
+def installed_versions(python, packages):
+    """Installed versions of the packages that are installed, as pip constraints"""
+    code = ("import importlib.metadata as m, sys\n"
+            "for p in sys.argv[1:]:\n"
+            "    try: print('%s==%s' % (p, m.version(p)))\n"
+            "    except m.PackageNotFoundError: pass\n")
+    out = subprocess.run([python, "-c", code] + packages, capture_output=True, text=True, check=True).stdout
+    return out.split()
+
+
+def env_dir(root, feature):
+    return os.path.join(root, "envs", feature)
+
+
+def env_python(env):
+    if os.name == "nt":
+        return os.path.join(env, "Scripts", "python.exe")
+    return os.path.join(env, "bin", "python")
+
+
+def device_key(feature, device):
+    """The package set of a feature to use for the Device preference"""
+    device = (device or "auto").lower()
+    gpu = device in ("auto", "gpu", "cuda")
+    if feature == "separation":
+        # DirectML runs on any DirectX 12 GPU
+        return "dml" if gpu and os.name == "nt" else "cpu"
+    return "cuda" if gpu and shutil.which("nvidia-smi") else "cpu"
+
+
+def run_pip(python, args, message):
+    """Run pip, reporting its download progress and output"""
+    emit(message=message)
+    emit(indeterminate=True)
+    base = [python, "-m", "pip", "install", "--disable-pip-version-check", "--no-input"]
+    for progress_bar in ("raw", "off"):
+        proc = subprocess.Popen(base + ["--progress-bar", progress_bar] + args,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True, encoding="utf-8", errors="replace")
+        output = []
+        for line in proc.stdout:
+            line = line.rstrip()
+            # --progress-bar raw prints "Progress <done> of <total>"
+            parts = line.split()
+            if len(parts) == 4 and parts[0] == "Progress" and parts[2] == "of":
+                emit(progress=int(parts[1]), total=int(parts[3]))
+            elif line:
+                output.append(line)
+                emit(log=line)
+        if proc.wait() == 0:
+            return
+        # Older pip versions don't have the raw progress bar
+        if progress_bar == "raw" and any("invalid choice" in l for l in output):
+            continue
+        raise RuntimeError("pip failed:\n" + "\n".join(output[-15:]))
+
+
+def has_module(python, module):
+    """Is the module importable by the given interpreter?"""
+    return subprocess.run([python, "-c", "import importlib.util, sys; "
+                           "sys.exit(importlib.util.find_spec(sys.argv[1]) is None)", module],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+
+
+def setup(args):
+    spec = FEATURES[args.feature]
+    device = device_key(args.feature, args.device)
+    if args.external:
+        python = sys.executable
+        # One marker per interpreter, so switching installations checks the new one
+        tag = hashlib.sha1(os.path.normcase(python).encode("utf-8")).hexdigest()[:10]
+        marker = os.path.join(args.root, ".aegisub-%s-external-%s" % (args.feature, tag))
+    else:
+        env = env_dir(args.root, args.feature)
+        python = env_python(env)
+        marker = os.path.join(env, ".aegisub")
+    wanted = "%d:%s" % (spec["version"], device)
+
+    installed = ""
+    if os.path.exists(marker):
+        with open(marker) as f:
+            installed = f.read().strip()
+        if installed == wanted:
+            emit(result={"python": python})
+            return
+
+    # The device's packages replace the other device's ones (CPU and CUDA
+    # PyTorch, onnxruntime and onnxruntime-directml), so a managed
+    # environment switching devices starts over
+    if not args.external and installed and installed.split(":")[-1] != device:
+        emit(message="Recreating the Python environment...")
+        emit(indeterminate=True)
+        shutil.rmtree(env)
+
+    if not os.path.exists(python):
+        emit(message="Creating the Python environment...")
+        emit(indeterminate=True)
+        subprocess.run([sys.executable, "-m", "venv", env], check=True, stdout=subprocess.DEVNULL)
+
+    packages = spec["packages"][device]
+    if args.external:
+        # Leave what the user already has alone, e.g. a torch build of their choice
+        emit(message="Checking the packages of %s..." % python)
+        emit(indeterminate=True)
+        install_torch = spec.get("torch") and not has_module(python, "torch")
+        missing = [req for req, module in packages.items() if not has_module(python, module)]
+    else:
+        install_torch = spec.get("torch")
+        missing = list(packages)
+
+    extra = []
+    if spec.get("torch"):
+        index = torch_index(device)
+        if install_torch:
+            run_pip(python, ["torch", "torchvision", "--index-url", index],
+                    "Downloading PyTorch (%s). This only happens once and can take a while..." % device.upper())
+        if missing:
+            # Pin the installed PyTorch: PyPI's builds are newer but CPU-only on
+            # Windows, and pip would happily replace the CUDA build with them
+            constraints = os.path.join(args.root, "torch-constraints.txt")
+            os.makedirs(args.root, exist_ok=True)
+            with open(constraints, "w") as f:
+                f.write("\n".join(installed_versions(python, ["torch", "torchvision", "torchaudio"])) + "\n")
+            extra = ["-c", constraints, "--extra-index-url", index]
+    if missing:
+        run_pip(python, missing + extra, "Installing the packages for %s..." % args.feature)
+
+    if args.feature == "roformer":
+        # audio-separator insists on an ffmpeg executable in PATH; separate() adds this folder
+        bin_dir = os.path.join(args.root, "bin")
+        os.makedirs(bin_dir, exist_ok=True)
+        exe = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
+        subprocess.run([python, "-c", "import imageio_ffmpeg, shutil, sys; "
+                        "shutil.copy(imageio_ffmpeg.get_ffmpeg_exe(), sys.argv[1])",
+                        os.path.join(bin_dir, exe)], check=True)
+
+    os.makedirs(os.path.dirname(marker), exist_ok=True)
+    with open(marker, "w") as f:
+        f.write(wanted)
+    emit(result={"python": python})
+
+
+def lower_priority():
+    """Leave the CPU to Aegisub and the rest of the system; child processes inherit it"""
+    try:
+        if os.name == "nt":
+            import ctypes
+            BELOW_NORMAL_PRIORITY_CLASS = 0x4000
+            kernel32 = ctypes.windll.kernel32
+            kernel32.SetPriorityClass(kernel32.GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS)
+        else:
+            os.nice(10)
+    except Exception:
+        pass
+
+
+def worker_threads():
+    return max(1, (os.cpu_count() or 2) // 2)
+
+
+def download(url, path, message):
+    """Download url to path with progress, unless it's already there"""
+    if os.path.exists(path):
+        return
+    emit(message=message)
+    emit(indeterminate=True)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    part = path + ".part"
+
+    def hook(blocks, block_size, total):
+        if total > 0:
+            emit(progress=min(blocks * block_size, total), total=total)
+
+    urllib.request.urlretrieve(url, part, hook)
+    os.replace(part, path)
+
+
+def wav_info(path):
+    """(frames, sample rate) of a WAV file, or None"""
+    try:
+        with open(path, "rb") as f:
+            if f.read(4) != b"RIFF":
+                return None
+            f.read(4)
+            if f.read(4) != b"WAVE":
+                return None
+            rate = block_align = None
+            while True:
+                header = f.read(8)
+                if len(header) < 8:
+                    return None
+                chunk_id, size = header[:4], struct.unpack("<I", header[4:])[0]
+                if chunk_id == b"fmt ":
+                    fmt = f.read(size)
+                    rate = struct.unpack("<I", fmt[4:8])[0]
+                    block_align = struct.unpack("<H", fmt[12:14])[0]
+                    if size % 2:
+                        f.read(1)
+                elif chunk_id == b"data":
+                    return (size // block_align, rate) if block_align and rate else None
+                else:
+                    f.seek(size + size % 2, 1)
+    except (OSError, struct.error):
+        return None
+
+
+def mdx_params(model_path):
+    """The UVR parameters of an MDX-Net model"""
+    name = os.path.basename(model_path)
+    if name in MDX_MODELS:
+        return MDX_MODELS[name]
+    # Other models: UVR identifies them by a hash of their end
+    with open(model_path, "rb") as f:
+        try:
+            f.seek(-10000 * 1024, 2)
+        except OSError:
+            f.seek(0)
+        model_hash = hashlib.md5(f.read()).hexdigest()
+    data_path = os.path.join(os.path.dirname(model_path), "mdx_model_data.json")
+    download(UVR_MODEL_DATA, data_path, "Downloading the model list...")
+    with open(data_path, encoding="utf-8") as f:
+        params = json.load(f).get(model_hash)
+    if not params or "mdx_n_fft_scale_set" not in params:
+        raise RuntimeError("Unknown MDX-Net model: " + name)
+    return params
+
+
+class MdxNet:
+    """MDX-Net inference with ONNX Runtime and numpy, a block of ~6 s at a time"""
+    RATE = 44100
+    HOP = 1024
+
+    def __init__(self, model_path, device):
+        import numpy as np
+        import onnxruntime as ort
+        self.np = np
+
+        params = mdx_params(model_path)
+        self.compensate = params.get("compensate", 1.0)
+        self.n_fft = params["mdx_n_fft_scale_set"]
+
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = worker_threads()
+        options.inter_op_num_threads = 1
+        providers = ["CPUExecutionProvider"]
+        if device == "dml" and "DmlExecutionProvider" in ort.get_available_providers():
+            # DirectML doesn't support memory patterns or parallel execution
+            options.enable_mem_pattern = False
+            options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+            providers.insert(0, "DmlExecutionProvider")
+        self.session = ort.InferenceSession(model_path, options, providers=providers)
+        self.provider = self.session.get_providers()[0]
+
+        model_input = self.session.get_inputs()[0]
+        self.input_name = model_input.name
+        self.dim_f, self.dim_t = model_input.shape[2], model_input.shape[3]
+        self.n_bins = self.n_fft // 2 + 1
+        self.chunk = self.HOP * (self.dim_t - 1)
+        self.trim = self.n_fft // 2
+
+        # torch.stft's periodic Hann window, and the squared window's overlap-add for istft
+        self.window = (0.5 - 0.5 * np.cos(2 * np.pi * np.arange(self.n_fft) / self.n_fft)).astype(np.float32)
+        envelope = np.zeros(self.n_fft + self.HOP * (self.dim_t - 1), dtype=np.float32)
+        for t in range(self.dim_t):
+            envelope[t * self.HOP:t * self.HOP + self.n_fft] += self.window ** 2
+        self.envelope = envelope[self.trim:self.trim + self.chunk]
+
+    def stft(self, x):
+        np = self.np
+        padded = np.pad(x, ((0, 0), (self.trim, self.trim)), mode="reflect")
+        frames = np.lib.stride_tricks.sliding_window_view(padded, self.n_fft, axis=-1)[:, ::self.HOP]
+        spec = np.fft.rfft(frames * self.window, axis=-1)[:, :, :self.dim_f]  # [channel, time, freq]
+        spec = spec.transpose(0, 2, 1)
+        # [1, (left re, left im, right re, right im), freq, time]
+        out = np.stack([spec[0].real, spec[0].imag, spec[1].real, spec[1].imag])[None].astype(np.float32)
+        out[:, :, :3] = 0
+        return out
+
+    def istft(self, x):
+        np = self.np
+        x = x[0]
+        spec = np.zeros((2, self.n_bins, self.dim_t), dtype=np.complex64)
+        spec[0, :self.dim_f] = x[0] + 1j * x[1]
+        spec[1, :self.dim_f] = x[2] + 1j * x[3]
+        frames = np.fft.irfft(spec.transpose(0, 2, 1), n=self.n_fft, axis=-1) * self.window
+        out = np.zeros((2, self.n_fft + self.HOP * (self.dim_t - 1)), dtype=np.float32)
+        for t in range(self.dim_t):
+            out[:, t * self.HOP:t * self.HOP + self.n_fft] += frames[:, t]
+        return out[:, self.trim:self.trim + self.chunk] / np.maximum(self.envelope, 1e-8)
+
+    def run(self, chunk):
+        spec = self.stft(chunk)
+        return self.istft(self.session.run(None, {self.input_name: spec})[0]) * self.compensate
+
+    def separate(self, read, write, total_samples):
+        """Stream the audio from read(n) (a [2, <=n] array, empty at the end) to write(array)
+
+        Blocks overlap by a quarter and are cross-faded; the first block starts
+        trim samples early so its unreliable edge falls before the audio."""
+        np = self.np
+        chunk, trim = self.chunk, self.trim
+        step = chunk * 3 // 4
+        fade = np.hanning(chunk).astype(np.float32)
+        blocks = -(-(trim + total_samples) // step) if total_samples else 0
+
+        pending = np.zeros((2, trim), dtype=np.float32)  # input from position start
+        acc = np.zeros((2, chunk), dtype=np.float32)
+        weight = np.zeros(chunk, dtype=np.float32)
+        start = 0
+        length = 0  # samples read so far
+        eof = False
+        index = 0
+        while True:
+            while not eof and pending.shape[1] < chunk:
+                data = read(chunk)
+                if data.shape[1] == 0:
+                    eof = True
+                else:
+                    length += data.shape[1]
+                    pending = np.concatenate([pending, data], axis=1)
+            block = pending[:, :chunk]
+            if block.shape[1] < chunk:
+                block = np.pad(block, ((0, 0), (0, chunk - block.shape[1])))
+
+            acc += self.run(block) * fade
+            weight += fade
+            index += 1
+            if blocks:
+                emit(progress=min(index, blocks), total=blocks)
+
+            # Nothing after this block reaches [start, start + step)
+            done = acc[:, :step] / np.maximum(weight[:step], 1e-8)
+            begin = max(start, trim)
+            end = start + step
+            if eof:
+                end = min(end, trim + length)
+            if end > begin:
+                write(np.clip(done[:, begin - start:end - start], -1, 1))
+            if eof and start + step >= trim + length:
+                return
+
+            acc = np.concatenate([acc[:, step:], np.zeros((2, step), dtype=np.float32)], axis=1)
+            weight = np.concatenate([weight[step:], np.zeros(step, dtype=np.float32)])
+            pending = pending[:, step:]
+            start += step
+
+
+def separate_mdx(args, model_path):
+    import numpy as np
+    import imageio_ffmpeg
+
+    download(UVR_MODELS + os.path.basename(model_path), model_path, "Downloading the model (only once)...")
+    emit(message="Loading the model...")
+    emit(indeterminate=True)
+    model = MdxNet(model_path, device_key("separation", args.device))
+    emit(log="Running on " + model.provider)
+
+    info = wav_info(args.input)
+    total = round(info[0] * MdxNet.RATE / info[1]) if info else 0
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    decoder = subprocess.Popen([ffmpeg, "-v", "error", "-nostdin", "-i", args.input,
+                                "-f", "f32le", "-ac", "2", "-ar", str(MdxNet.RATE), "-"],
+                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
+    part = args.output + ".part"
+    encoder = subprocess.Popen([ffmpeg, "-v", "error", "-y", "-f", "f32le", "-ac", "2", "-ar", str(MdxNet.RATE),
+                                "-i", "-", "-c:a", "flac", "-sample_fmt", "s16", "-f", "flac", part],
+                               stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
+
+    def read(n):
+        data = decoder.stdout.read(n * 8)
+        data = data[:len(data) // 8 * 8]
+        return np.frombuffer(data, dtype=np.float32).reshape(-1, 2).T
+
+    def write(samples):
+        encoder.stdin.write(np.ascontiguousarray(samples.T, dtype=np.float32).tobytes())
+
+    try:
+        emit(message="Extracting the vocals...")
+        model.separate(read, write, total)
+        encoder.stdin.close()
+        if encoder.wait() != 0 or decoder.wait() != 0:
+            raise RuntimeError("ffmpeg failed to convert the audio")
+        os.replace(part, args.output)
+    finally:
+        for proc in (decoder, encoder):
+            if proc.poll() is None:
+                proc.kill()
+        if os.path.exists(part):
+            os.remove(part)
+
+
+def install_tqdm_hook():
+    """Report every tqdm progress bar (model download, inference) as protocol messages"""
+    import tqdm
+    import tqdm.auto
+    import tqdm.std
+
+    class Progress(tqdm.std.tqdm):
+        def __init__(self, *args, **kwargs):
+            kwargs["file"] = sys.stderr
+            kwargs["mininterval"] = 0.25
+            super().__init__(*args, **kwargs)
+
+        def display(self, msg=None, pos=None):
+            if self.total:
+                emit(progress=int(self.n), total=int(self.total))
+            return True
+
+    tqdm.tqdm = tqdm.std.tqdm = tqdm.auto.tqdm = Progress
+
+
+def separate_torch(args, models_dir):
+    device = device_key("roformer", args.device)
+    if device == "cpu":
+        os.environ["CUDA_VISIBLE_DEVICES"] = ""
+    # The ffmpeg copied by setup
+    os.environ["PATH"] = os.path.join(args.root, "bin") + os.pathsep + os.environ.get("PATH", "")
+    install_tqdm_hook()
+
+    emit(message="Loading the model (downloaded on first use)...")
+    emit(indeterminate=True)
+    import torch
+    torch.set_num_threads(worker_threads())
+    if device == "cuda" and torch.cuda.is_available():
+        # Leave video memory to the rest of the system
+        torch.cuda.set_per_process_memory_fraction(0.6)
+    from audio_separator.separator import Separator
+
+    out_dir = tempfile.mkdtemp(prefix="aegisub-vocals-", dir=os.path.dirname(os.path.abspath(args.output)))
+    try:
+        # chunk_duration: long files are split and processed a minute at a time,
+        # instead of loading and resampling the whole file in memory
+        separator = Separator(output_dir=out_dir, model_file_dir=models_dir, output_format="FLAC",
+                              output_single_stem="Vocals", chunk_duration=60)
+        separator.load_model(model_filename=args.model)
+
+        emit(message="Extracting the vocals...")
+        files = [os.path.join(out_dir, f) for f in separator.separate(args.input)]
+        vocals = [f for f in files if "vocals" in os.path.basename(f).lower()] or files
+        if not vocals:
+            raise RuntimeError("The model produced no output")
+        os.replace(vocals[0], args.output)
+    finally:
+        shutil.rmtree(out_dir, ignore_errors=True)
+
+
+def separate(args):
+    lower_priority()
+    models_dir = os.path.join(args.root, "models")
+    if args.model.lower().endswith(".onnx"):
+        separate_mdx(args, os.path.join(models_dir, args.model))
+    else:
+        separate_torch(args, models_dir)
+    emit(result={"output": args.output})
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    p = commands.add_parser("setup")
+    p.add_argument("feature", choices=sorted(FEATURES))
+    p.add_argument("--root", required=True)
+    p.add_argument("--device", default="auto")
+    p.add_argument("--external", action="store_true")
+    p.set_defaults(func=setup)
+
+    p = commands.add_parser("separate")
+    p.add_argument("--input", required=True)
+    p.add_argument("--output", required=True)
+    p.add_argument("--model", required=True)
+    p.add_argument("--root", required=True)
+    p.add_argument("--device", default="auto")
+    p.set_defaults(func=separate)
+
+    args = parser.parse_args()
+    try:
+        args.func(args)
+    except Exception as e:
+        traceback.print_exc()
+        emit(error=str(e) or type(e).__name__)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

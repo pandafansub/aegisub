@@ -1,3 +1,4 @@
+subdir('ai')
 subdir('include')
 subdir('vapoursynth')
 
@@ -46,3 +47,7 @@ install_data(
 install_data(
     'vapoursynth/aegisub_vs.py',
     install_dir: automation_dir / 'vapoursynth')
+
+install_data(
+    'ai/aegisub_ai.py',
+    install_dir: automation_dir / 'ai')

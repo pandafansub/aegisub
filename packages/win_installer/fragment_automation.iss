@@ -32,6 +32,10 @@ DestDir: {app}\automation\include; Source: {#SOURCE_ROOT}\automation\include\uti
 
 DestDir: {app}\automation\vapoursynth; Source: {#SOURCE_ROOT}\automation\vapoursynth\aegisub_vs.py; Flags: ignoreversion overwritereadonly uninsremovereadonly; Attribs: readonly; Components: main
 
+DestDir: {app}\automation\ai; Source: {#SOURCE_ROOT}\automation\ai\aegisub_ai.py; Flags: ignoreversion overwritereadonly uninsremovereadonly; Attribs: readonly; Components: main
+; Base interpreter of the AI tools' environment (the packages are installed into ?user/ai on first use)
+DestDir: {app}\python; Source: {#DEPS_DIR}\python\*; Flags: ignoreversion recursesubdirs createallsubdirs; Components: python
+
 #ifdef DEPCTRL
 ; DepCtrl, which bundles pure-FFI replacements for the ffi-experiments modules (BM, DM, PT)
 DestDir: {userappdata}\Aegisub\automation; Source: {#DEPS_DIR}\DependencyControl\automation\*; Flags: ignoreversion recursesubdirs createallsubdirs; Components: macros\modules\depctrl

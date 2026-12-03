@@ -478,6 +478,11 @@
 	},
 
 	"Tool" : {
+		"AI" : {
+			"Device" : "Auto",
+			"Python" : "",
+			"Separation Model" : "Kim_Vocal_2.onnx"
+		},
 		"Colour Picker" : {
 			"Mode" : 4,
 			"Recent Colours" : [
