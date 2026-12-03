@@ -52,6 +52,8 @@ struct SearchReplaceSettings {
 	bool ignore_comments;
 	bool skip_tags;
 	bool exact_match;
+	/// When false, "nao" matches "não" (ignored with regular expressions)
+	bool match_diacritics;
 };
 
 class SearchReplaceEngine {

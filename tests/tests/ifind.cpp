@@ -20,7 +20,7 @@
 
 #define IFIND(haystack, needle) \
 	std::pair<size_t, size_t> pos; \
-	ASSERT_NO_THROW(pos = agi::util::ifind(haystack, needle))
+	ASSERT_NO_THROW(pos = agi::util::loose_find(haystack, needle, true, false))
 
 #define EXPECT_IFIND(haystack, needle, s, e) \
 	do { \
@@ -73,6 +73,30 @@ TEST(lagi_ifind, correct_index_with_expanded_character_before_match) {
 TEST(lagi_ifind, correct_index_with_shrunk_character_before_match) {
 	// U+FB00 turns into "ff", which is one byte shorter in UTF-8
 	EXPECT_IFIND(" \xEF\xAC\x80 a ", "a", 5, 6);
+}
+
+#define EXPECT_LOOSE(haystack, needle, ignore_case, s, e) \
+	do { \
+		auto pos = agi::util::loose_find(haystack, needle, ignore_case, true); \
+		EXPECT_EQ((size_t)s, pos.first); \
+		EXPECT_EQ((size_t)e, pos.second); \
+	} while(false)
+
+TEST(lagi_ifind, ignores_diacritics) {
+	EXPECT_LOOSE("n\xC3\xA3o", "nao", true, 0, 4);         // não (NFC)
+	EXPECT_LOOSE("na\xCC\x83o", "nao", true, 0, 5);        // não (NFD)
+	EXPECT_LOOSE("nao", "n\xC3\xA3o", true, 0, 3);
+	EXPECT_LOOSE("x N\xC3\x83O x", "nao", true, 2, 6);     // NÃO
+	EXPECT_LOOSE("a\xC3\xA7\xC3\xA3o", "acao", true, 0, 6); // ação
+	EXPECT_LOOSE("n\xC3\xA3", "na", true, 0, 3);            // whole ã is selected
+	EXPECT_LOOSE("na\xCC\x83", "na", true, 0, 4);           // trailing mark is selected
+	EXPECT_LOOSE("\xC3\xA3o", "o", true, 2, 3);
+	EXPECT_LOOSE("abc", "\xCC\x83", true, -1, -1);          // needle of only marks
+}
+
+TEST(lagi_ifind, diacritics_respect_case) {
+	EXPECT_LOOSE("N\xC3\x83O", "nao", false, -1, -1);
+	EXPECT_LOOSE("N\xC3\x83O", "NAO", false, 0, 4);
 }
 
 TEST(lagi_skip_tags, tag_stripping) {

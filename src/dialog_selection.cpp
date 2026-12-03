@@ -85,7 +85,8 @@ std::set<AssDialogue*> process(std::string const& match_text, bool match_case, M
 		mode == Mode::REGEXP,
 		false,
 		false,
-		mode == Mode::EXACT
+		mode == Mode::EXACT,
+		true // match_diacritics: keep the previous behavior here
 	};
 
 	auto predicate = SearchReplaceEngine::GetMatcher(settings);

@@ -530,6 +530,7 @@
 			"Affect" : 0,
 			"Field" : 0,
 			"Match Case" : false,
+			"Match Diacritics" : false,
 			"RegExp" : false,
 			"Skip Comments" : false,
 			"Skip Tags" : false

@@ -107,24 +107,16 @@ matcher get_matcher(SearchReplaceSettings const& settings, Accessor&& a) {
 	}
 
 	bool full_match_only = settings.exact_match;
-	bool match_case = settings.match_case;
+	bool ignore_case = !settings.match_case;
+	bool ignore_diacritics = !settings.match_diacritics;
 	std::string look_for = settings.find;
-
-	if (!settings.match_case)
-		look_for = boost::locale::fold_case(look_for);
 
 	return [=](const AssDialogue *diag, size_t start) mutable -> MatchState {
 		const auto str = a.get(diag, start);
-		if (full_match_only && str.size() != look_for.size())
+		const auto pos = agi::util::loose_find(str, look_for, ignore_case, ignore_diacritics);
+		if (pos.first == bad_pos || (full_match_only && (pos.first != 0 || pos.second != str.size())))
 			return bad_match;
-
-		if (match_case) {
-			const auto pos = str.find(look_for);
-			return pos == std::string::npos ? bad_match : a.make_match_state(pos, pos + look_for.size());
-		}
-
-		const auto pos = agi::util::ifind(str, look_for);
-		return pos.first == bad_pos ? bad_match : a.make_match_state(pos.first, pos.second);
+		return a.make_match_state(pos.first, pos.second);
 	};
 }
 
