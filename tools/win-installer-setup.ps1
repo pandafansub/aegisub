@@ -23,12 +23,15 @@ if (Test-Path 'Env:GITHUB_TOKEN') {
 	$GitHeaders = @{ 'Authorization' = 'Bearer ' + $Env:GITHUB_TOKEN }
 }
 
-# DepCtrl
-if (!(Test-Path DependencyControl)) {
-	git clone https://github.com/TypesettingTools/DependencyControl.git
-	Set-Location DependencyControl
-	git checkout v0.6.3-alpha
-	Set-Location $DepsDir
+# DepCtrl (release package, laid out like the user automation folder)
+$DepCtrlVersion = "0.9.1"
+$depCtrlMarker = "DependencyControl\version.txt"
+if (!(Test-Path $depCtrlMarker) -or (Get-Content $depCtrlMarker) -ne $DepCtrlVersion) {
+	if (Test-Path DependencyControl) { Remove-Item -Recurse -Force DependencyControl }
+	Invoke-WebRequest "https://github.com/TypesettingTools/DependencyControl/releases/download/v$DepCtrlVersion/DependencyControl-v$DepCtrlVersion.zip" -OutFile DependencyControl.zip -UseBasicParsing
+	Expand-Archive -LiteralPath DependencyControl.zip -DestinationPath DependencyControl
+	Remove-Item DependencyControl.zip
+	Set-Content -Path $depCtrlMarker -Value $DepCtrlVersion
 }
 
 # YUtils
@@ -111,18 +114,6 @@ if (!(Test-Path WWXD)) {
 	Invoke-WebRequest $wwxdUrl -OutFile WWXD/libwwxd64.dll -UseBasicParsing
 }
 
-
-# ffi-experiments
-if (!(Test-Path ffi-experiments)) {
-	Get-Command "moonc" # check to ensure Moonscript is present
-	git clone https://github.com/arch1t3cht/ffi-experiments.git
-	Set-Location ffi-experiments
-	meson build -Ddefault_library=static
-	if(!$?) { Exit $LASTEXITCODE }
-	meson compile -C build
-	if(!$?) { Exit $LASTEXITCODE }
-	Set-Location $DepsDir
-}
 
 # VC++ redistributable
 if (!(Test-Path VC_redist)) {
