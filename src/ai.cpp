@@ -27,8 +27,9 @@
 #include <libaegisub/path.h>
 #include <libaegisub/process.h>
 
+#include <boost/algorithm/string/case_conv.hpp>
 #include <boost/algorithm/string/trim.hpp>
-#include <boost/filesystem/path.hpp>
+#include <boost/filesystem/operations.hpp>
 #include <boost/scope_exit.hpp>
 #include <sstream>
 #include <wx/intl.h>
@@ -173,5 +174,47 @@ bool ExtractVocals(agi::AudioProvider const& audio, agi::fs::path const& output,
 		"--root", DataDir().string(),
 		"--device", OPT_GET("Tool/AI/Device")->GetString()}, ps);
 	return !ps->IsCancelled();
+}
+
+std::map<int, std::string> SpeechToText(agi::AudioProvider const& audio, std::map<int, std::pair<int, int>> const& clips,
+	std::string const& language, agi::ProgressSink *ps)
+{
+	auto provider = boost::to_lower_copy(OPT_GET("Tool/AI/Speech/Provider")->GetString());
+	auto python = Setup("speech-" + provider, ps);
+	if (python.empty())
+		return {};
+
+	std::vector<std::string> args{"transcribe", "--provider", provider, "--language", language};
+	auto setting = [&](std::string const& key, std::string const& value) {
+		args.push_back("--setting");
+		args.push_back(key + "=" + value);
+	};
+	if (provider == "google") {
+		auto key = OPT_GET("Tool/AI/Speech/Google/Credentials")->GetString();
+		setting("credentials", key.empty() ? key : config::path->Decode(key).string());
+		setting("location", OPT_GET("Tool/AI/Speech/Google/Location")->GetString());
+		setting("model", OPT_GET("Tool/AI/Speech/Google/Model")->GetString());
+	}
+
+	ps->SetMessage(from_wx(_("Preparing the audio...")));
+	ps->SetIndeterminate();
+	auto dir = config::path->Decode("?temp") / boost::filesystem::unique_path("aegisub-speech-%%%%%%%%");
+	agi::fs::CreateDirectory(dir);
+	BOOST_SCOPE_EXIT_ALL(&) {
+		boost::system::error_code ec;
+		boost::filesystem::remove_all(dir, ec);
+	};
+	for (auto const& clip : clips)
+		agi::SaveAudioClip(audio, dir / (std::to_string(clip.first) + ".wav"), clip.second.first, clip.second.second, true);
+	args.push_back("--clips");
+	args.push_back(dir.string());
+
+	auto result = RunHelper(python, args, ps);
+	std::map<int, std::string> texts;
+	if (ps->IsCancelled())
+		return texts;
+	for (auto const& text : static_cast<json::Object const&>(result["texts"]))
+		texts[std::stoi(text.first)] = static_cast<json::String const&>(text.second);
+	return texts;
 }
 }

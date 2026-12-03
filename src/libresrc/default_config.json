@@ -481,7 +481,16 @@
 		"AI" : {
 			"Device" : "Auto",
 			"Python" : "",
-			"Separation Model" : "Kim_Vocal_2.onnx"
+			"Separation Model" : "Kim_Vocal_2.onnx",
+			"Speech" : {
+				"Google" : {
+					"Credentials" : "",
+					"Location" : "us",
+					"Model" : "chirp_3"
+				},
+				"Language" : "auto",
+				"Provider" : "Google"
+			}
 		},
 		"Colour Picker" : {
 			"Mode" : 4,

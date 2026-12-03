@@ -95,5 +95,7 @@ std::unique_ptr<AudioProvider> CreateLockAudioProvider(std::unique_ptr<AudioProv
 std::unique_ptr<AudioProvider> CreateHDAudioProvider(std::unique_ptr<AudioProvider> source_provider, fs::path const& dir);
 std::unique_ptr<AudioProvider> CreateRAMAudioProvider(std::unique_ptr<AudioProvider> source_provider);
 
-void SaveAudioClip(AudioProvider const& provider, fs::path const& path, int start_time, int end_time);
+/// Save the audio between two times (in milliseconds) as a WAV file, in the
+/// provider's sample format or, with int16_mono, as 16-bit mono
+void SaveAudioClip(AudioProvider const& provider, fs::path const& path, int start_time, int end_time, bool int16_mono = false);
 }

@@ -1,8 +1,4 @@
 # Copy files to build directory for testing purposes
-ai_files = files(
-    'aegisub_ai.py',
-)
+configure_file(input: 'aegisub_ai.py', output: '@PLAINNAME@', copy: true)
 
-foreach f: ai_files
-    configure_file(input: f, output: '@PLAINNAME@', copy: true)
-endforeach
+subdir('speech')

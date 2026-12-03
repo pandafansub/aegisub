@@ -24,12 +24,17 @@ Commands:
         Extract the vocals of WAV into FILE (run with setup's interpreter).
         .onnx models (MDX-Net) need the "separation" feature, the others
         (Roformer) the "roformer" one.
+    transcribe --provider NAME --clips DIR [--language CODE|auto] [--setting KEY=VALUE ...]
+        Transcribe every DIR/<id>.wav with a provider of the speech package
+        (run with the interpreter of setup's "speech-NAME" feature).
+        Result: {"texts": {id: text}}; clips that failed are left out.
 
 Features:
     separation  MDX-Net models run with ONNX Runtime (DirectML on Windows).
                 Small download, processes the audio in blocks.
     roformer    Any model audio-separator supports, run with PyTorch.
                 Better quality, ~3 GB download.
+    speech-NAME The packages of the speech-to-text provider NAME.
 """
 
 import argparse
@@ -43,6 +48,7 @@ import sys
 import tempfile
 import traceback
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 try:
     import numpy as np  # only in the separation environment
@@ -95,6 +101,16 @@ MDX_MODELS = {
 }
 
 
+def feature_spec(feature):
+    if feature.startswith("speech-"):
+        import speech
+        provider = speech.load(feature[len("speech-"):])
+        return {"version": provider.VERSION, "packages": {"any": provider.REQUIREMENTS}}
+    if feature not in FEATURES:
+        raise RuntimeError("Unknown feature: " + feature)
+    return FEATURES[feature]
+
+
 def torch_index(device):
     """The PyTorch index matching the device and, for CUDA, the driver"""
     if device != "cuda":
@@ -138,7 +154,9 @@ def device_key(feature, device):
     if feature == "separation":
         # DirectML runs on any DirectX 12 GPU
         return "dml" if gpu and os.name == "nt" else "cpu"
-    return "cuda" if gpu and shutil.which("nvidia-smi") else "cpu"
+    if feature == "roformer":
+        return "cuda" if gpu and shutil.which("nvidia-smi") else "cpu"
+    return "any"
 
 
 def run_pip(python, args, message):
@@ -176,7 +194,7 @@ def has_module(python, module):
 
 
 def setup(args):
-    spec = FEATURES[args.feature]
+    spec = feature_spec(args.feature)
     device = device_key(args.feature, args.device)
     if args.external:
         python = sys.executable
@@ -510,12 +528,40 @@ def separate(args):
     emit(result={"output": args.output})
 
 
+def transcribe(args):
+    import speech
+    settings = dict(s.split("=", 1) for s in args.setting)
+    clips = sorted(f[:-4] for f in os.listdir(args.clips) if f.lower().endswith(".wav"))
+
+    emit(message="Connecting...")
+    emit(indeterminate=True)
+    provider = speech.load(args.provider).Provider(settings)
+
+    emit(message="Transcribing...")
+    emit(progress=0, total=len(clips))
+    texts, errors = {}, []
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        jobs = {pool.submit(provider.transcribe, os.path.join(args.clips, clip + ".wav"), args.language): clip
+                for clip in clips}
+        for job in as_completed(jobs):
+            try:
+                texts[jobs[job]] = job.result()
+            except Exception as e:
+                traceback.print_exc()
+                errors.append(str(e) or type(e).__name__)
+                emit(log="Line %s: %s" % (jobs[job], errors[-1]))
+            emit(progress=len(texts) + len(errors), total=len(clips))
+    if errors and not texts:
+        raise RuntimeError(errors[0])
+    emit(result={"texts": texts})
+
+
 def main():
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
 
     p = commands.add_parser("setup")
-    p.add_argument("feature", choices=sorted(FEATURES))
+    p.add_argument("feature")
     p.add_argument("--root", required=True)
     p.add_argument("--device", default="auto")
     p.add_argument("--external", action="store_true")
@@ -529,6 +575,13 @@ def main():
     p.add_argument("--root", required=True)
     p.add_argument("--device", default="auto")
     p.set_defaults(func=separate)
+
+    p = commands.add_parser("transcribe")
+    p.add_argument("--provider", required=True)
+    p.add_argument("--clips", required=True)
+    p.add_argument("--language", default="auto")
+    p.add_argument("--setting", action="append", default=[])
+    p.set_defaults(func=transcribe)
 
     args = parser.parse_args()
     try:

@@ -268,12 +268,15 @@ public:
 };
 }
 
-void SaveAudioClip(AudioProvider const& provider, fs::path const& path, int start_time, int end_time) {
+void SaveAudioClip(AudioProvider const& provider, fs::path const& path, int start_time, int end_time, bool int16_mono) {
 	const auto max_samples = provider.GetNumSamples();
 	const auto start_sample = std::min(max_samples, ((int64_t)start_time * provider.GetSampleRate() + 999) / 1000);
 	const auto end_sample = util::mid(start_sample, ((int64_t)end_time * provider.GetSampleRate() + 999) / 1000, max_samples);
 
-	const size_t bytes_per_sample = provider.GetBytesPerSample() * provider.GetChannels();
+	const int channels = int16_mono ? 1 : provider.GetChannels();
+	const int sample_bytes = int16_mono ? 2 : provider.GetBytesPerSample();
+	const bool is_float = !int16_mono && provider.AreSamplesFloat();
+	const size_t bytes_per_sample = sample_bytes * channels;
 	const size_t bufsize = (end_sample - start_sample) * bytes_per_sample;
 
 	writer out{path};
@@ -282,12 +285,12 @@ void SaveAudioClip(AudioProvider const& provider, fs::path const& path, int star
 
 	out.write("WAVEfmt ");
 	out.write<int32_t>(16); // Size of chunk
-	out.write<int16_t>(provider.AreSamplesFloat() ? 3 : 1);  // compression format (1: WAVE_FORMAT_PCM, 3: WAVE_FORMAT_IEEE_FLOAT)
-	out.write<int16_t>(provider.GetChannels());
+	out.write<int16_t>(is_float ? 3 : 1);  // compression format (1: WAVE_FORMAT_PCM, 3: WAVE_FORMAT_IEEE_FLOAT)
+	out.write<int16_t>(channels);
 	out.write<int32_t>(provider.GetSampleRate());
-	out.write<int32_t>(provider.GetSampleRate() * provider.GetChannels() * provider.GetBytesPerSample());
-	out.write<int16_t>(provider.GetChannels() * provider.GetBytesPerSample());
-	out.write<int16_t>(provider.GetBytesPerSample() * 8);
+	out.write<int32_t>(provider.GetSampleRate() * bytes_per_sample);
+	out.write<int16_t>(bytes_per_sample);
+	out.write<int16_t>(sample_bytes * 8);
 
 	out.write("data");
 	out.write<int32_t>(bufsize);
@@ -298,7 +301,10 @@ void SaveAudioClip(AudioProvider const& provider, fs::path const& path, int star
 	for (int64_t i = start_sample; i < end_sample; i += spr) {
 		spr = std::min<size_t>(spr, end_sample - i);
 		buf.resize(spr * bytes_per_sample);
-		provider.GetAudio(&buf[0], i, spr);
+		if (int16_mono)
+			provider.GetInt16MonoAudio(reinterpret_cast<int16_t *>(&buf[0]), i, spr);
+		else
+			provider.GetAudio(&buf[0], i, spr);
 		out.write(buf);
 	}
 }

@@ -51,3 +51,8 @@ install_data(
 install_data(
     'ai/aegisub_ai.py',
     install_dir: automation_dir / 'ai')
+
+install_data(
+    'ai/speech/__init__.py',
+    'ai/speech/google.py',
+    install_dir: automation_dir / 'ai' / 'speech')

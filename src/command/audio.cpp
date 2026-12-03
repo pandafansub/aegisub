@@ -33,6 +33,7 @@
 
 #include "../ai.h"
 #include "../ass_dialogue.h"
+#include "../ass_file.h"
 #include "../async_video_provider.h"
 #include "../audio_box.h"
 #include "../audio_controller.h"
@@ -54,6 +55,7 @@
 #include <libaegisub/make_unique.h>
 #include <libaegisub/io.h>
 
+#include <wx/choicdlg.h>
 #include <wx/msgdlg.h>
 
 namespace {
@@ -241,6 +243,84 @@ struct audio_extract_vocals final : public validate_audio_open {
 		});
 		if (done)
 			c->project->LoadAudio(output);
+	}
+};
+
+/// Ask for the language of the speech; empty if cancelled
+std::string ChooseSpeechLanguage(wxWindow *parent) {
+	static const char *const languages[][2] = {
+		{"auto", ""},
+		{"pt-BR", "Portuguese (Brazil)"},
+		{"pt-PT", "Portuguese (Portugal)"},
+		{"en-US", "English (United States)"},
+		{"en-GB", "English (United Kingdom)"},
+		{"es-ES", "Spanish (Spain)"},
+		{"es-US", "Spanish (Latin America)"},
+		{"fr-FR", "French"},
+		{"de-DE", "German"},
+		{"it-IT", "Italian"},
+		{"ru-RU", "Russian"},
+		{"ja-JP", "Japanese"},
+		{"ko-KR", "Korean"},
+		{"cmn-Hans-CN", "Chinese (Simplified)"},
+		{"cmn-Hant-TW", "Chinese (Traditional)"},
+	};
+
+	wxArrayString names;
+	int selection = 0;
+	auto current = OPT_GET("Tool/AI/Speech/Language")->GetString();
+	for (auto const& language : languages) {
+		if (current == language[0])
+			selection = names.size();
+		names.push_back(*language[1] ? wxString(language[1]) + " (" + language[0] + ")" : _("Automatic (detect the language)"));
+	}
+
+	wxSingleChoiceDialog dialog(parent, _("Language spoken in the selected lines:"), _("Speech to Text"), names);
+	dialog.SetSelection(selection);
+	if (dialog.ShowModal() != wxID_OK)
+		return std::string();
+	std::string language = languages[dialog.GetSelection()][0];
+	OPT_SET("Tool/AI/Speech/Language")->SetString(language);
+	return language;
+}
+
+struct audio_speech_to_text final : public Command {
+	CMD_NAME("audio/speech_to_text")
+	STR_MENU("&Speech to Text...")
+	STR_DISP("Speech to Text")
+	STR_HELP("Replace the text of the selected lines with a transcription of their audio")
+	CMD_TYPE(COMMAND_VALIDATE)
+
+	bool Validate(const agi::Context *c) override {
+		return c->project->AudioProvider() && !c->selectionController->GetSelectedSet().empty();
+	}
+
+	void operator()(agi::Context *c) override {
+		// Lines are identified by their number in the grid, which the progress log uses
+		std::map<int, std::pair<int, int>> clips;
+		std::map<int, AssDialogue *> lines;
+		for (auto line : c->selectionController->GetSortedSelection()) {
+			if (line->End <= line->Start) continue;
+			clips[line->Row + 1] = {line->Start, line->End};
+			lines[line->Row + 1] = line;
+		}
+		if (clips.empty()) return;
+
+		auto language = ChooseSpeechLanguage(c->parent);
+		if (language.empty()) return;
+
+		std::map<int, std::string> texts;
+		DialogProgress progress(c->parent, _("Speech to Text"));
+		progress.Run([&](agi::ProgressSink *ps) {
+			texts = ai::SpeechToText(*c->project->AudioProvider(), clips, language, ps);
+			// Lines that failed are listed in the log
+			if (texts.size() == clips.size()) ps->SetStayOpen(false);
+		});
+		if (texts.empty()) return;
+
+		for (auto const& text : texts)
+			lines[text.first]->Text = text.second;
+		c->ass->Commit(_("speech to text"), AssFile::COMMIT_DIAG_TEXT);
 	}
 };
 
@@ -617,6 +697,7 @@ namespace cmd {
 		reg(agi::make_unique<audio_play_toggle>());
 		reg(agi::make_unique<audio_save_clip>());
 		reg(agi::make_unique<audio_extract_vocals>());
+		reg(agi::make_unique<audio_speech_to_text>());
 		reg(agi::make_unique<audio_scroll_left>());
 		reg(agi::make_unique<audio_scroll_right>());
 		reg(agi::make_unique<audio_stop>());
