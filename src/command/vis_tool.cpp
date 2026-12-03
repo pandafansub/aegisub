@@ -115,7 +115,7 @@ namespace {
 
 	struct visual_mode_drag_line_focus final : public Command {
 		CMD_NAME("video/tool/drag/line_focus")
-		CMD_ICON(visual_perspective_lock_outer)
+		CMD_ICON(visual_drag_line_focus)
 		STR_MENU("Line Focus")
 		STR_DISP("Line Focus")
 		STR_HELP("Only show handles for the selected lines, and never change the selection by clicking on the video")
