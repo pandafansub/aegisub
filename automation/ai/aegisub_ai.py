@@ -20,10 +20,10 @@ Commands:
         interpreter is the user's own installation: only missing packages
         are installed into it. Result: {"python": the interpreter to run
         FEATURE with}.
-    separate --input WAV --output FILE --model NAME --root DIR [--device ...]
+    separate --input WAV --output FILE --model NAME --root DIR [--duration S] [--device ...]
         Extract the vocals of WAV into FILE (run with setup's interpreter).
         .onnx models (MDX-Net) need the "separation" feature, the others
-        (Roformer, Demucs) the "roformer" one.
+        (Roformer) the "roformer" one.
 
 Features:
     separation  MDX-Net models run with ONNX Runtime (DirectML on Windows).
@@ -38,12 +38,16 @@ import json
 import os
 import re
 import shutil
-import struct
 import subprocess
 import sys
 import tempfile
 import traceback
 import urllib.request
+
+try:
+    import numpy as np  # only in the separation environment
+except ImportError:
+    np = None
 
 # The protocol owns the real standard output
 _protocol = sys.stdout
@@ -84,11 +88,10 @@ TORCH_INDEX = "https://download.pytorch.org/whl/"
 CUDA_INDEXES = [((13, 2), "cu132"), ((13, 0), "cu130"), ((12, 8), "cu128"), ((12, 6), "cu126")]
 
 UVR_MODELS = "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/"
-UVR_MODEL_DATA = "https://raw.githubusercontent.com/TRvlvr/application_data/main/mdx_model_data/model_data_new.json"
-# MDX-Net parameters (from UVR's model data) of the models Aegisub offers
+# MDX-Net models Aegisub offers: (FFT size, output gain), from UVR's model data
 MDX_MODELS = {
-    "Kim_Vocal_2.onnx": {"compensate": 1.009, "mdx_n_fft_scale_set": 7680},
-    "UVR-MDX-NET-Voc_FT.onnx": {"compensate": 1.021, "mdx_n_fft_scale_set": 7680},
+    "Kim_Vocal_2.onnx": (7680, 1.009),
+    "UVR-MDX-NET-Voc_FT.onnx": (7680, 1.021),
 }
 
 
@@ -285,69 +288,14 @@ def download(url, path, message):
     os.replace(part, path)
 
 
-def wav_info(path):
-    """(frames, sample rate) of a WAV file, or None"""
-    try:
-        with open(path, "rb") as f:
-            if f.read(4) != b"RIFF":
-                return None
-            f.read(4)
-            if f.read(4) != b"WAVE":
-                return None
-            rate = block_align = None
-            while True:
-                header = f.read(8)
-                if len(header) < 8:
-                    return None
-                chunk_id, size = header[:4], struct.unpack("<I", header[4:])[0]
-                if chunk_id == b"fmt ":
-                    fmt = f.read(size)
-                    rate = struct.unpack("<I", fmt[4:8])[0]
-                    block_align = struct.unpack("<H", fmt[12:14])[0]
-                    if size % 2:
-                        f.read(1)
-                elif chunk_id == b"data":
-                    return (size // block_align, rate) if block_align and rate else None
-                else:
-                    f.seek(size + size % 2, 1)
-    except (OSError, struct.error):
-        return None
-
-
-def mdx_params(model_path):
-    """The UVR parameters of an MDX-Net model"""
-    name = os.path.basename(model_path)
-    if name in MDX_MODELS:
-        return MDX_MODELS[name]
-    # Other models: UVR identifies them by a hash of their end
-    with open(model_path, "rb") as f:
-        try:
-            f.seek(-10000 * 1024, 2)
-        except OSError:
-            f.seek(0)
-        model_hash = hashlib.md5(f.read()).hexdigest()
-    data_path = os.path.join(os.path.dirname(model_path), "mdx_model_data.json")
-    download(UVR_MODEL_DATA, data_path, "Downloading the model list...")
-    with open(data_path, encoding="utf-8") as f:
-        params = json.load(f).get(model_hash)
-    if not params or "mdx_n_fft_scale_set" not in params:
-        raise RuntimeError("Unknown MDX-Net model: " + name)
-    return params
-
-
 class MdxNet:
     """MDX-Net inference with ONNX Runtime and numpy, a block of ~6 s at a time"""
     RATE = 44100
     HOP = 1024
 
     def __init__(self, model_path, device):
-        import numpy as np
         import onnxruntime as ort
-        self.np = np
-
-        params = mdx_params(model_path)
-        self.compensate = params.get("compensate", 1.0)
-        self.n_fft = params["mdx_n_fft_scale_set"]
+        self.n_fft, self.compensate = MDX_MODELS[os.path.basename(model_path)]
 
         options = ort.SessionOptions()
         options.intra_op_num_threads = worker_threads()
@@ -368,15 +316,11 @@ class MdxNet:
         self.chunk = self.HOP * (self.dim_t - 1)
         self.trim = self.n_fft // 2
 
-        # torch.stft's periodic Hann window, and the squared window's overlap-add for istft
+        # torch.stft's periodic Hann window, and its squares overlapped, which istft divides by
         self.window = (0.5 - 0.5 * np.cos(2 * np.pi * np.arange(self.n_fft) / self.n_fft)).astype(np.float32)
-        envelope = np.zeros(self.n_fft + self.HOP * (self.dim_t - 1), dtype=np.float32)
-        for t in range(self.dim_t):
-            envelope[t * self.HOP:t * self.HOP + self.n_fft] += self.window ** 2
-        self.envelope = envelope[self.trim:self.trim + self.chunk]
+        self.envelope = np.maximum(self.overlap_add(np.tile(self.window ** 2, (self.dim_t, 1))), 1e-8)
 
     def stft(self, x):
-        np = self.np
         padded = np.pad(x, ((0, 0), (self.trim, self.trim)), mode="reflect")
         frames = np.lib.stride_tricks.sliding_window_view(padded, self.n_fft, axis=-1)[:, ::self.HOP]
         spec = np.fft.rfft(frames * self.window, axis=-1)[:, :, :self.dim_f]  # [channel, time, freq]
@@ -386,17 +330,20 @@ class MdxNet:
         out[:, :, :3] = 0
         return out
 
+    def overlap_add(self, frames):
+        """[..., time, n_fft] frames -> [..., chunk] samples, without the centring padding"""
+        out = np.zeros(frames.shape[:-2] + (self.n_fft + self.HOP * (self.dim_t - 1),), dtype=np.float32)
+        for t in range(self.dim_t):
+            out[..., t * self.HOP:t * self.HOP + self.n_fft] += frames[..., t, :]
+        return out[..., self.trim:self.trim + self.chunk]
+
     def istft(self, x):
-        np = self.np
         x = x[0]
         spec = np.zeros((2, self.n_bins, self.dim_t), dtype=np.complex64)
         spec[0, :self.dim_f] = x[0] + 1j * x[1]
         spec[1, :self.dim_f] = x[2] + 1j * x[3]
         frames = np.fft.irfft(spec.transpose(0, 2, 1), n=self.n_fft, axis=-1) * self.window
-        out = np.zeros((2, self.n_fft + self.HOP * (self.dim_t - 1)), dtype=np.float32)
-        for t in range(self.dim_t):
-            out[:, t * self.HOP:t * self.HOP + self.n_fft] += frames[:, t]
-        return out[:, self.trim:self.trim + self.chunk] / np.maximum(self.envelope, 1e-8)
+        return self.overlap_add(frames) / self.envelope
 
     def run(self, chunk):
         spec = self.stft(chunk)
@@ -407,7 +354,6 @@ class MdxNet:
 
         Blocks overlap by a quarter and are cross-faded; the first block starts
         trim samples early so its unreliable edge falls before the audio."""
-        np = self.np
         chunk, trim = self.chunk, self.trim
         step = chunk * 3 // 4
         fade = np.hanning(chunk).astype(np.float32)
@@ -456,17 +402,17 @@ class MdxNet:
 
 
 def separate_mdx(args, model_path):
-    import numpy as np
     import imageio_ffmpeg
 
+    if os.path.basename(model_path) not in MDX_MODELS:
+        raise RuntimeError("Unknown model: " + args.model)
     download(UVR_MODELS + os.path.basename(model_path), model_path, "Downloading the model (only once)...")
     emit(message="Loading the model...")
     emit(indeterminate=True)
     model = MdxNet(model_path, device_key("separation", args.device))
     emit(log="Running on " + model.provider)
 
-    info = wav_info(args.input)
-    total = round(info[0] * MdxNet.RATE / info[1]) if info else 0
+    total = round(args.duration * MdxNet.RATE)
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
     decoder = subprocess.Popen([ffmpeg, "-v", "error", "-nostdin", "-i", args.input,
                                 "-f", "f32le", "-ac", "2", "-ar", str(MdxNet.RATE), "-"],
@@ -578,6 +524,7 @@ def main():
     p = commands.add_parser("separate")
     p.add_argument("--input", required=True)
     p.add_argument("--output", required=True)
+    p.add_argument("--duration", type=float, default=0, help="seconds, for the progress bar")
     p.add_argument("--model", required=True)
     p.add_argument("--root", required=True)
     p.add_argument("--device", default="auto")

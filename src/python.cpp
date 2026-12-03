@@ -42,7 +42,6 @@ agi::fs::path ScriptInterpreter() {
 			return path;
 	}
 
-	auto bundled = BundledInterpreter();
-	return bundled.empty() ? agi::process::Which("python") : bundled;
+	return BundledInterpreter();
 }
 }

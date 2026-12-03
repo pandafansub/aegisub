@@ -27,6 +27,7 @@
 #include <libaegisub/path.h>
 #include <libaegisub/process.h>
 
+#include <boost/algorithm/string/trim.hpp>
 #include <boost/filesystem/path.hpp>
 #include <boost/scope_exit.hpp>
 #include <sstream>
@@ -38,21 +39,20 @@ agi::fs::path DataDir() {
 }
 
 /// The last lines of a program's error output
-std::string Tail(std::string const& text, size_t lines) {
-	size_t pos = text.find_last_not_of("\r\n");
-	if (pos == std::string::npos) return std::string();
-	size_t end = pos + 1;
-	while (lines-- && pos != std::string::npos && pos > 0)
-		pos = text.find_last_of('\n', pos - 1);
-	return text.substr(pos == std::string::npos ? 0 : pos + 1, end - (pos == std::string::npos ? 0 : pos + 1));
-}
+std::string Tail(std::string text, size_t lines) {
+	boost::trim_right(text);
+	size_t pos = text.size();
+	while (lines-- && pos > 0 && pos != std::string::npos)
+		pos = text.rfind('\n', pos - 1);
+	return pos == std::string::npos || pos >= text.size() ? text : text.substr(pos + 1);
 }
 
-namespace ai {
-json::Object RunHelper(agi::fs::path const& python, std::vector<std::string> args, agi::ProgressSink *ps) {
+/// Run a command of the helper, showing its progress on ps
+/// @return The command's result, or an empty object if it was cancelled
+json::Object RunHelper(agi::fs::path const& python, std::vector<std::string> const& args, agi::ProgressSink *ps) {
 	auto script = config::path->Decode("?data/automation/ai/aegisub_ai.py");
 	if (!agi::fs::FileExists(script))
-		throw Error("The AI helper script is missing: " + script.string());
+		throw ai::Error("The AI helper script is missing: " + script.string());
 
 	agi::process::Options opts;
 	opts.args = {python.string(), "-X", "utf8", script.string()};
@@ -66,7 +66,7 @@ json::Object RunHelper(agi::fs::path const& python, std::vector<std::string> arg
 		if (line.empty() || line[0] != '{') return;
 		try {
 			std::istringstream stream(line);
-			auto parsed = agi::json_util::parse(stream);
+			json::UnknownElement parsed = agi::json_util::parse(stream);
 			json::Object& msg = parsed;
 			auto field = [&](const char *name) -> json::UnknownElement * {
 				auto it = msg.find(name);
@@ -109,11 +109,13 @@ json::Object RunHelper(agi::fs::path const& python, std::vector<std::string> arg
 
 		if (error.empty())
 			error = Tail(res.err, 15);
-		throw Error(error + "\n\n(Details: " + log_path.string() + ")");
+		throw ai::Error(error + "\n\n(Details: " + log_path.string() + ")");
 	}
 	return result;
 }
 
+/// Install what a feature of the helper needs, if it isn't yet
+/// @return The interpreter to run the feature with, or an empty path if cancelled
 agi::fs::path Setup(std::string const& feature, agi::ProgressSink *ps) {
 	std::vector<std::string> args{"setup", feature, "--root", DataDir().string(),
 		"--device", OPT_GET("Tool/AI/Device")->GetString()};
@@ -133,14 +135,16 @@ agi::fs::path Setup(std::string const& feature, agi::ProgressSink *ps) {
 			python = python::ScriptInterpreter();
 	}
 	if (python.empty())
-		throw Error("Python was not found. Reinstall Aegisub with the AI tools, or choose a Python installation in Preferences > AI.");
+		throw ai::Error("Python was not found. Reinstall Aegisub with the AI tools, or choose a Python installation in Preferences > AI.");
 
-	auto result = RunHelper(python, std::move(args), ps);
+	auto result = RunHelper(python, args, ps);
 	if (ps->IsCancelled())
 		return agi::fs::path();
 	return agi::fs::path(static_cast<json::String const&>(result["python"]));
 }
+}
 
+namespace ai {
 bool ExtractVocals(agi::AudioProvider const& audio, agi::fs::path const& output, agi::ProgressSink *ps) {
 	// MDX-Net models run with ONNX Runtime; the others need PyTorch
 	auto model = OPT_GET("Tool/AI/Separation Model")->GetString();
@@ -156,14 +160,15 @@ bool ExtractVocals(agi::AudioProvider const& audio, agi::fs::path const& output,
 		// Written by the helper while it works, left behind if it is cancelled
 		try { agi::fs::Remove(output.string() + ".part"); } catch (...) { }
 	};
-	const int duration = (int)(audio.GetNumSamples() * 1000 / audio.GetSampleRate()) + 1;
-	agi::SaveAudioClip(audio, wav, 0, duration);
+	const double duration = (double)audio.GetNumSamples() / audio.GetSampleRate();
+	agi::SaveAudioClip(audio, wav, 0, (int)(duration * 1000) + 1);
 	if (ps->IsCancelled())
 		return false;
 
 	RunHelper(python, {"separate",
 		"--input", wav.string(),
 		"--output", output.string(),
+		"--duration", std::to_string(duration),
 		"--model", model,
 		"--root", DataDir().string(),
 		"--device", OPT_GET("Tool/AI/Device")->GetString()}, ps);
