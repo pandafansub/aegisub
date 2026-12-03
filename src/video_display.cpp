@@ -51,9 +51,11 @@
 #include "video_controller.h"
 #include "visual_tool.h"
 
+#include <libaegisub/log.h>
 #include <libaegisub/make_unique.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <wx/combobox.h>
 #include <wx/menu.h>
 #include <wx/textctrl.h>
@@ -67,6 +69,23 @@
 
 /// Attribute list for gl canvases; set the canvases to doublebuffered rgba with an 8 bit stencil buffer
 int attribList[] = { WX_GL_RGBA , WX_GL_DOUBLEBUFFER, WX_GL_STENCIL_SIZE, 8, 0 };
+
+#ifdef __WXMSW__
+/// Turn off vsync for the current context. On some Windows/driver setups buffer
+/// swaps wait for the display refresh, and the redraws triggered by mouse
+/// movement over the video then delay WM_TIMER by hundreds of milliseconds.
+/// Port of TypesettingTools/Aegisub#748.
+static bool DisableVSync() {
+	auto address = wglGetProcAddress("wglSwapIntervalEXT");
+	// Some drivers return these values instead of null for missing functions
+	auto value = reinterpret_cast<std::intptr_t>(address);
+	if (value == 0 || value == 1 || value == 2 || value == 3 || value == -1)
+		return false;
+
+	using SwapIntervalFunction = BOOL (WINAPI *)(int);
+	return reinterpret_cast<SwapIntervalFunction>(address)(0) != FALSE;
+}
+#endif
 
 /// An OpenGL error occurred while uploading or displaying a frame
 class OpenGlException final : public agi::Exception {
@@ -142,10 +161,17 @@ bool VideoDisplay::InitContext() {
 	if (GetClientSize() == wxSize(0, 0))
 		return false;
 
-	if (!glContext)
-		glContext = agi::make_unique<wxGLContext>(this);
+	if (glContext)
+		return SetCurrent(*glContext);
 
-	SetCurrent(*glContext);
+	auto context = agi::make_unique<wxGLContext>(this);
+	if (!context->IsOK() || !SetCurrent(*context))
+		return false;
+	glContext = std::move(context);
+#ifdef __WXMSW__
+	if (!DisableVSync())
+		LOG_W("video/display") << "Could not disable vertical synchronization";
+#endif
 	return true;
 }
 
