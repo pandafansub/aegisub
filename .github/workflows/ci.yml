@@ -99,7 +99,7 @@ jobs:
               -Dvapoursynth=enabled
           - {
             name: macOS Release,
-            os: macos-13,
+            os: macos-15-intel,
             buildtype: release,
             args: -Ddefault_library=static -Dbuild_osx_bundle=true -Dlocal_boost=true -Dvapoursynth=enabled --force-fallback-for=ffms2
           }
@@ -159,7 +159,10 @@ jobs:
         if: startsWith(matrix.config.os, 'ubuntu-')
         run: |
           sudo apt-get update
-          sudo apt-get install ninja-build build-essential libx11-dev libwxgtk3.0-gtk3-dev libfreetype6-dev pkg-config libfontconfig1-dev libass-dev libasound2-dev libffms2-dev intltool libboost-all-dev libhunspell-dev libuchardet-dev libpulse-dev libopenal-dev libxxhash-dev nasm
+          # wxWidgets 3.2 from Ubuntu 24.04 on, 3.0 before
+          wx=libwxgtk3.2-dev
+          apt-cache show $wx > /dev/null 2>&1 || wx=libwxgtk3.0-gtk3-dev
+          sudo apt-get install ninja-build build-essential libx11-dev $wx libfreetype6-dev pkg-config libfontconfig1-dev libass-dev libasound2-dev libffms2-dev intltool libboost-all-dev libhunspell-dev libuchardet-dev libpulse-dev libopenal-dev libxxhash-dev nasm
 
       - name: Configure
         run: |
