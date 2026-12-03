@@ -1,4 +1,4 @@
-# Aegisub — Panda Fansub
+# Aegisub
 
 Panda Fansub's build of Aegisub. It is based on arch1t3cht's fork at
 [feature_12](https://github.com/arch1t3cht/Aegisub/releases/tag/feature_12), and everything
