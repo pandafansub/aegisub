@@ -83,7 +83,7 @@ struct subtitle_attachment final : public Command {
 
 	void operator()(agi::Context *c) override {
 		c->videoController->Stop();
-		ShowAttachmentsDialog(c->parent, c->ass.get());
+		ShowAttachmentsDialog(c->parent, c->ass.get(), ScriptDirectory(c));
 	}
 };
 
@@ -272,7 +272,7 @@ struct subtitle_open final : public Command {
 	void operator()(agi::Context *c) override {
 		if (!is_okay_to_close_subtitles(c)) return;
 
-		auto filename = OpenFileSelector(_("Open subtitles file"), "Path/Last/Subtitles", "","", SubtitleFormat::GetWildcards(0), c->parent);
+		auto filename = OpenFileSelector(_("Open subtitles file"), "Path/Last/Subtitles", "","", SubtitleFormat::GetWildcards(0), c);
 		if (!filename.empty())
 			load_subtitles(c, filename);
 	}
@@ -302,7 +302,7 @@ struct subtitle_open_charset final : public Command {
 	void operator()(agi::Context *c) override {
 		if (!is_okay_to_close_subtitles(c)) return;
 
-		auto filename = OpenFileSelector(_("Open subtitles file"), "Path/Last/Subtitles", "","", SubtitleFormat::GetWildcards(0), c->parent);
+		auto filename = OpenFileSelector(_("Open subtitles file"), "Path/Last/Subtitles", "","", SubtitleFormat::GetWildcards(0), c);
 		if (filename.empty()) return;
 
 		wxString charset = wxGetSingleChoice(_("Choose charset code:"), _("Charset"), agi::charset::GetEncodingsList<wxArrayString>(), c->parent, -1, -1, true, 250, 200);

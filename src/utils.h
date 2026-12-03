@@ -37,6 +37,7 @@
 #include <wx/bitmap.h>
 #include <wx/string.h>
 
+namespace agi { struct Context; }
 class wxKeyEvent;
 class wxMouseEvent;
 class wxStyledTextCtrl;
@@ -95,7 +96,12 @@ void SetClipboard(wxBitmap const& new_value);
 wxString FontFace(std::string opt_prefix);
 
 agi::fs::path OpenFileSelector(wxString const& message, std::string const& option_name, std::string const& default_filename, std::string const& default_extension, std::string const& wildcard, wxWindow *parent);
+/// Like the above, but starts in the folder of the open script if it has been saved
+agi::fs::path OpenFileSelector(wxString const& message, std::string const& option_name, std::string const& default_filename, std::string const& default_extension, std::string const& wildcard, agi::Context *c, wxWindow *parent = nullptr);
 agi::fs::path SaveFileSelector(wxString const& message, std::string const& option_name, std::string const& default_filename, std::string const& default_extension, std::string const& wildcard, wxWindow *parent);
+
+/// Folder of the open script, or an empty path if it has not been saved yet
+agi::fs::path ScriptDirectory(const agi::Context *c);
 
 wxString LocalizedLanguageName(wxString const& lang);
 

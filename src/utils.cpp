@@ -31,8 +31,10 @@
 
 #include "compat.h"
 #include "format.h"
+#include "include/aegisub/context.h"
 #include "options.h"
 #include "retina_helper.h"
+#include "subs_controller.h"
 
 #include <libaegisub/dispatch.h>
 #include <libaegisub/fs.h>
@@ -258,9 +260,11 @@ wxString FontFace(std::string opt_prefix) {
 	return to_wx(value);
 }
 
-static agi::fs::path FileSelector(wxString const& message, std::string const& option_name, std::string const& default_filename, std::string const& default_extension, std::string const& wildcard, int flags, wxWindow *parent) {
+static agi::fs::path FileSelector(wxString const& message, std::string const& option_name, std::string const& default_filename, std::string const& default_extension, std::string const& wildcard, int flags, wxWindow *parent, agi::fs::path const& initial_dir = agi::fs::path()) {
 	wxString path;
-	if (!option_name.empty())
+	if (!initial_dir.empty())
+		path = initial_dir.wstring();
+	else if (!option_name.empty())
 		path = to_wx(OPT_GET(option_name)->GetString());
 	agi::fs::path filename = wxFileSelector(message, path, to_wx(default_filename), to_wx(default_extension), to_wx(wildcard), flags, parent).wx_str();
 	if (!filename.empty() && !option_name.empty())
@@ -270,6 +274,16 @@ static agi::fs::path FileSelector(wxString const& message, std::string const& op
 
 agi::fs::path OpenFileSelector(wxString const& message, std::string const& option_name, std::string const& default_filename, std::string const& default_extension, std::string const& wildcard, wxWindow *parent) {
 	return FileSelector(message, option_name, default_filename, default_extension, wildcard, wxFD_OPEN | wxFD_FILE_MUST_EXIST, parent);
+}
+
+agi::fs::path ScriptDirectory(const agi::Context *c) {
+	// Unsaved scripts have a relative placeholder name such as "Untitled"
+	const auto dir = c->subsController->Filename().parent_path();
+	return dir.is_absolute() && agi::fs::DirectoryExists(dir) ? dir : agi::fs::path();
+}
+
+agi::fs::path OpenFileSelector(wxString const& message, std::string const& option_name, std::string const& default_filename, std::string const& default_extension, std::string const& wildcard, agi::Context *c, wxWindow *parent) {
+	return FileSelector(message, option_name, default_filename, default_extension, wildcard, wxFD_OPEN | wxFD_FILE_MUST_EXIST, parent ? parent : c->parent, ScriptDirectory(c));
 }
 
 agi::fs::path SaveFileSelector(wxString const& message, std::string const& option_name, std::string const& default_filename, std::string const& default_extension, std::string const& wildcard, wxWindow *parent) {
