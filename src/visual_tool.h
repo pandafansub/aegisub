@@ -181,6 +181,9 @@ protected:
 private:
 	bool sel_changed = false; /// Has the selection already been changed in the current click?
 
+	/// @brief Should clicks on the video leave the subtitle grid's selection alone?
+	virtual bool LockSelection() const { return false; }
+
 	/// @brief Called when a hold is begun
 	/// @return Should the hold actually happen?
 	virtual bool InitializeHold() { return false; }

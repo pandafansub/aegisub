@@ -628,7 +628,8 @@
 				"Org Mode": 0
 			},
 			"Shape Handle Size": 3,
-			"Autohide": false
+			"Autohide": false,
+			"Drag Line Focus": false
 		},
 		"Align to Video" : {
 			"Tolerance" : 20,

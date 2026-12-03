@@ -22,6 +22,7 @@
 
 #include "ass_dialogue.h"
 #include "ass_file.h"
+#include "command/command.h"
 #include "compat.h"
 #include "include/aegisub/context.h"
 #include "libresrc/libresrc.h"
@@ -50,10 +51,14 @@ static const DraggableFeatureType DRAG_END = DRAG_BIG_CIRCLE;
 	GETIMAGE(name##_16) \
 )
 
+static const int BUTTON_ID_LINE_FOCUS = 1500;
+
 VisualToolDrag::VisualToolDrag(VideoDisplay *parent, agi::Context *context)
 : VisualTool<VisualToolDragDraggableFeature>(parent, context)
+, line_focus_opt(OPT_GET("Tool/Visual/Drag Line Focus"))
 {
 	connections.push_back(c->selectionController->AddSelectionListener(&VisualToolDrag::OnSelectedSetChanged, this));
+	connections.push_back(OPT_SUB("Tool/Visual/Drag Line Focus", &VisualToolDrag::OnLineFocusChanged, this));
 	auto const& sel_set = c->selectionController->GetSelectedSet();
 	selection.insert(begin(selection), begin(sel_set), end(sel_set));
 }
@@ -62,10 +67,30 @@ void VisualToolDrag::SetToolbar(wxToolBar *tb) {
 	toolbar = tb;
 	toolbar->AddSeparator();
 	toolbar->AddTool(-1, _("Toggle between \\move and \\pos"), ICON(visual_move_conv_move));
+
+	cmd::Command *focus = cmd::get("video/tool/drag/line_focus");
+	toolbar->AddTool(BUTTON_ID_LINE_FOCUS, focus->StrDisplay(c), focus->Icon(OPT_GET("App/Toolbar Icon Size")->GetInt()), focus->GetTooltip("Video"), wxITEM_CHECK);
+	toolbar->ToggleTool(BUTTON_ID_LINE_FOCUS, line_focus_opt->GetBool());
+
 	toolbar->Realize();
 	toolbar->Show(true);
 
 	toolbar->Bind(wxEVT_TOOL, &VisualToolDrag::OnSubTool, this);
+}
+
+bool VisualToolDrag::LockSelection() const {
+	return line_focus_opt->GetBool();
+}
+
+bool VisualToolDrag::HasFeatures(AssDialogue *diag) const {
+	return IsDisplayed(diag) && (!LockSelection() || boost::binary_search(selection, diag));
+}
+
+void VisualToolDrag::OnLineFocusChanged(agi::OptionValue const& opt) {
+	if (toolbar)
+		toolbar->ToggleTool(BUTTON_ID_LINE_FOCUS, opt.GetBool());
+	OnFileChanged();
+	parent->Render();
 }
 
 void VisualToolDrag::UpdateToggleButtons() {
@@ -83,7 +108,12 @@ void VisualToolDrag::UpdateToggleButtons() {
 	button_is_move = to_move;
 }
 
-void VisualToolDrag::OnSubTool(wxCommandEvent &) {
+void VisualToolDrag::OnSubTool(wxCommandEvent &evt) {
+	if (evt.GetId() == BUTTON_ID_LINE_FOCUS) {
+		cmd::call("video/tool/drag/line_focus", c);
+		return;
+	}
+
 	// Toggle \move <-> \pos
 	VideoController *vc = c->videoController.get();
 	for (auto line : selection) {
@@ -120,7 +150,7 @@ void VisualToolDrag::OnFileChanged() {
 	active_feature = nullptr;
 
 	for (auto& diag : c->ass->Events) {
-		if (IsDisplayed(&diag))
+		if (HasFeatures(&diag))
 			MakeFeatures(&diag);
 	}
 
@@ -135,7 +165,7 @@ void VisualToolDrag::OnFrameChanged() {
 	auto end = features.end();
 
 	for (auto& diag : c->ass->Events) {
-		if (IsDisplayed(&diag)) {
+		if (HasFeatures(&diag)) {
 			// Features don't exist and should
 			if (feat == end || feat->line != &diag)
 				MakeFeatures(&diag, feat);
@@ -164,6 +194,14 @@ template<class C, class T> static bool line_not_present(C const& set, T const& i
 void VisualToolDrag::OnSelectedSetChanged() {
 	auto const& new_sel_set = c->selectionController->GetSelectedSet();
 	std::vector<AssDialogue *> new_sel(begin(new_sel_set), end(new_sel_set));
+
+	// With line focus the selection decides which lines have handles at all
+	if (LockSelection()) {
+		selection = std::move(new_sel);
+		OnFileChanged();
+		parent->Render();
+		return;
+	}
 
 	bool any_changed = false;
 	for (auto it = features.begin(); it != features.end(); ) {

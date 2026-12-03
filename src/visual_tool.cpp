@@ -45,6 +45,7 @@
 #include <boost/algorithm/string/replace.hpp>
 
 #include <algorithm>
+#include <tuple>
 
 VisualToolBase::VisualToolBase(VideoDisplay *parent, agi::Context *context)
 : c(context)
@@ -187,13 +188,16 @@ void VisualTool<FeatureType>::OnMouseEvent(wxMouseEvent &event) {
 	}
 
 	if (!dragging) {
-		int max_layer = INT_MIN;
+		// When handles overlap, prefer those of selected lines, then of the
+		// active line, so that a line stacked under others can still be grabbed
+		auto const& sel = c->selectionController->GetSelectedSet();
+		auto rank = [&](FeatureType const& f) {
+			return std::make_tuple(f.line && sel.count(f.line), f.line && f.line == active_line, f.layer);
+		};
 		active_feature = nullptr;
 		for (auto& feature : features) {
-			if (feature.IsMouseOver(mouse_pos) && feature.layer >= max_layer) {
+			if (feature.IsMouseOver(mouse_pos) && (!active_feature || rank(feature) >= rank(*active_feature)))
 				active_feature = &feature;
-				max_layer = feature.layer;
-			}
 		}
 	}
 
@@ -213,7 +217,7 @@ void VisualTool<FeatureType>::OnMouseEvent(wxMouseEvent &event) {
 			// mouse didn't move, fiddle with selection
 			if (active_feature && !active_feature->HasMoved()) {
 				// Don't deselect stuff that was selected in this click's mousedown event
-				if (!sel_changed) {
+				if (!sel_changed && !LockSelection()) {
 					if (ctrl_down)
 						RemoveSelection(active_feature);
 					else
@@ -265,7 +269,7 @@ void VisualTool<FeatureType>::OnMouseEvent(wxMouseEvent &event) {
 		}
 		// start hold
 		else {
-			if (!alt_down && features.size() > 1) {
+			if (!alt_down && features.size() > 1 && !LockSelection()) {
 				sel_features.clear();
 				c->selectionController->SetSelectedSet({ c->selectionController->GetActiveLine() });
 			}
@@ -309,7 +313,7 @@ void VisualTool<FeatureType>::SetSelection(FeatureType *feat, bool clear) {
 	if (clear)
 		sel_features.clear();
 
-	if (sel_features.insert(feat).second && feat->line) {
+	if (sel_features.insert(feat).second && feat->line && !LockSelection()) {
 		Selection sel;
 		if (!clear)
 			sel = c->selectionController->GetSelectedSet();
@@ -320,7 +324,7 @@ void VisualTool<FeatureType>::SetSelection(FeatureType *feat, bool clear) {
 
 template<class FeatureType>
 void VisualTool<FeatureType>::RemoveSelection(FeatureType *feat) {
-	if (!sel_features.erase(feat) || !feat->line) return;
+	if (!sel_features.erase(feat) || !feat->line || LockSelection()) return;
 	for (auto sel : sel_features)
 		if (sel->line == feat->line) return;
 
