@@ -14,6 +14,8 @@
 
 #include "video_ruler.h"
 
+#include "compat.h"
+#include "options.h"
 #include "video_display.h"
 
 #include <cmath>
@@ -21,11 +23,6 @@
 #include <wx/dcbuffer.h>
 #include <wx/intl.h>
 #include <wx/settings.h>
-
-namespace {
-/// Colour of the guides, as drawn on the video
-const wxColour guide_colour(0, 190, 255);
-}
 
 VideoRuler::VideoRuler(wxWindow *parent, VideoDisplay *display, int axis)
 : wxWindow(parent, -1)
@@ -108,7 +105,7 @@ void VideoRuler::OnPaint(wxPaintEvent&) {
 
 	// Guides across this ruler's axis
 	dc.SetPen(*wxTRANSPARENT_PEN);
-	dc.SetBrush(wxBrush(guide_colour));
+	dc.SetBrush(wxBrush(to_wx(OPT_GET("Colour/Visual Tools/Guides")->GetColor())));
 	for (double guide : display->GetGuides(axis)) {
 		const int pos = std::lround(to_ruler(guide));
 		wxPoint marker[] = {point(pos - 4, thickness - 6), point(pos + 4, thickness - 6), point(pos, thickness)};

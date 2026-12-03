@@ -127,6 +127,7 @@ VideoDisplay::VideoDisplay(wxToolBar *toolbar, bool freeSize, wxComboBox *zoomBo
 		con->project->AddVideoProviderListener(&VideoDisplay::UpdateSize, this),
 		con->videoController->AddARChangeListener(&VideoDisplay::UpdateSize, this),
 		con->ass->AddCommitListener(&VideoDisplay::OnCommit, this),
+		OPT_SUB("Colour/Visual Tools/Guides", [=](agi::OptionValue const&) { ViewChanged(); Render(); }),
 	});
 	LoadGuides();
 
@@ -638,7 +639,8 @@ void VideoDisplay::DrawGuides() const {
 
 	// A light line on a dark one, to stand out on any picture
 	OpenGLWrapper gl;
-	for (auto const& pass : {std::make_pair(*wxBLACK, 3), std::make_pair(wxColour(0, 220, 255), 1)}) {
+	const wxColour colour = to_wx(OPT_GET("Colour/Visual Tools/Guides")->GetColor());
+	for (auto const& pass : {std::make_pair(*wxBLACK, 3), std::make_pair(colour, 1)}) {
 		gl.SetLineColour(pass.first, pass.second > 1 ? .6f : 1.f, pass.second);
 		for (double x : guides[0]) {
 			double pos = std::floor(ScriptToWindow(0, x)) + .5;
