@@ -10,7 +10,7 @@ needs a model that supports it, such as chirp_3.
 """
 
 VERSION = 1
-REQUIREMENTS = {"google-cloud-speech": "google.cloud.speech_v2"}
+REQUIREMENTS = {"any": {"google-cloud-speech": "google.cloud.speech_v2"}}
 
 
 class Provider:

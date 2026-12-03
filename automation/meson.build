@@ -55,4 +55,5 @@ install_data(
 install_data(
     'ai/speech/__init__.py',
     'ai/speech/google.py',
+    'ai/speech/whisper.py',
     install_dir: automation_dir / 'ai' / 'speech')

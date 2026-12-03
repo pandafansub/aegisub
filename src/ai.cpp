@@ -184,7 +184,8 @@ std::map<int, std::string> SpeechToText(agi::AudioProvider const& audio, std::ma
 	if (python.empty())
 		return {};
 
-	std::vector<std::string> args{"transcribe", "--provider", provider, "--language", language};
+	std::vector<std::string> args{"transcribe", "--provider", provider, "--language", language,
+		"--root", DataDir().string(), "--device", OPT_GET("Tool/AI/Device")->GetString()};
 	auto setting = [&](std::string const& key, std::string const& value) {
 		args.push_back("--setting");
 		args.push_back(key + "=" + value);
@@ -195,6 +196,8 @@ std::map<int, std::string> SpeechToText(agi::AudioProvider const& audio, std::ma
 		setting("location", OPT_GET("Tool/AI/Speech/Google/Location")->GetString());
 		setting("model", OPT_GET("Tool/AI/Speech/Google/Model")->GetString());
 	}
+	else if (provider == "whisper")
+		setting("model", OPT_GET("Tool/AI/Speech/Whisper/Model")->GetString());
 
 	ps->SetMessage(from_wx(_("Preparing the audio...")));
 	ps->SetIndeterminate();

@@ -396,13 +396,15 @@ void AI(wxTreebook *book, Preferences *parent) {
 	p->OptionChoice(separation, _("Model"), wxArrayString(4, model_arr), "Tool/AI/Separation Model");
 
 	auto speech = p->PageSizer(_("Speech to Text"));
-	const wxString provider_arr[1] = { "Google" };
-	p->OptionChoice(speech, _("Provider"), wxArrayString(1, provider_arr), "Tool/AI/Speech/Provider");
+	const wxString provider_arr[2] = { "Whisper", "Google" };
+	p->OptionChoice(speech, _("Provider"), wxArrayString(2, provider_arr), "Tool/AI/Speech/Provider");
+	const wxString whisper_arr[5] = { "large-v3-turbo", "large-v3", "medium", "small", "base" };
+	p->OptionChoice(speech, _("Whisper: model"), wxArrayString(5, whisper_arr), "Tool/AI/Speech/Whisper/Model");
 	p->OptionBrowseFile(speech, _("Google: service account key"), "Tool/AI/Speech/Google/Credentials", _("JSON files") + " (*.json)|*.json");
 	p->OptionAdd(speech, _("Google: location"), "Tool/AI/Speech/Google/Location");
 	p->OptionAdd(speech, _("Google: model"), "Tool/AI/Speech/Google/Model");
 
-	auto note = new wxStaticText(p, wxID_ANY, _("The first use of an AI tool downloads what it needs into the AI folder of Aegisub's user data. The .onnx (MDX-Net) models are light: about 300 MB in total, and they run on any GPU through DirectML on Windows. The Roformer models separate better but need PyTorch, about 3 GB more, and an NVIDIA GPU to be fast. With your own Python interpreter, only the packages it is missing are installed into it."));
+	auto note = new wxStaticText(p, wxID_ANY, _("The first use of an AI tool downloads what it needs into the AI folder of Aegisub's user data. The .onnx (MDX-Net) models are light: about 300 MB in total, and they run on any GPU through DirectML on Windows. The Roformer models separate better but need PyTorch, about 3 GB more, and an NVIDIA GPU to be fast. Whisper transcribes for free on your computer (an NVIDIA GPU makes it much faster); Google Cloud is paid and needs a service account key. With your own Python interpreter, only the packages it is missing are installed into it."));
 	note->Wrap(400);
 	p->sizer->Add(note, wxSizerFlags().Border());
 

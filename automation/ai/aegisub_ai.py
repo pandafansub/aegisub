@@ -24,7 +24,8 @@ Commands:
         Extract the vocals of WAV into FILE (run with setup's interpreter).
         .onnx models (MDX-Net) need the "separation" feature, the others
         (Roformer) the "roformer" one.
-    transcribe --provider NAME --clips DIR [--language CODE|auto] [--setting KEY=VALUE ...]
+    transcribe --provider NAME --clips DIR --root DIR [--language CODE|auto] [--device ...]
+               [--setting KEY=VALUE ...]
         Transcribe every DIR/<id>.wav with a provider of the speech package
         (run with the interpreter of setup's "speech-NAME" feature).
         Result: {"texts": {id: text}}; clips that failed are left out.
@@ -105,7 +106,7 @@ def feature_spec(feature):
     if feature.startswith("speech-"):
         import speech
         provider = speech.load(feature[len("speech-"):])
-        return {"version": provider.VERSION, "packages": {"any": provider.REQUIREMENTS}}
+        return {"version": provider.VERSION, "packages": provider.REQUIREMENTS}
     if feature not in FEATURES:
         raise RuntimeError("Unknown feature: " + feature)
     return FEATURES[feature]
@@ -148,15 +149,16 @@ def env_python(env):
 
 
 def device_key(feature, device):
-    """The package set of a feature to use for the Device preference"""
-    device = (device or "auto").lower()
-    gpu = device in ("auto", "gpu", "cuda")
-    if feature == "separation":
-        # DirectML runs on any DirectX 12 GPU
-        return "dml" if gpu and os.name == "nt" else "cpu"
-    if feature == "roformer":
-        return "cuda" if gpu and shutil.which("nvidia-smi") else "cpu"
-    return "any"
+    """The package set of a feature to use for the Device preference: one of
+    "dml" (DirectML, any DirectX 12 GPU), "cuda" (NVIDIA), "cpu" and "any",
+    depending on the sets the feature has"""
+    devices = feature_spec(feature)["packages"]
+    gpu = (device or "auto").lower() in ("auto", "gpu", "cuda")
+    if "dml" in devices and gpu and os.name == "nt":
+        return "dml"
+    if "cuda" in devices and gpu and shutil.which("nvidia-smi"):
+        return "cuda"
+    return "cpu" if "cpu" in devices else "any"
 
 
 def run_pip(python, args, message):
@@ -465,7 +467,10 @@ def separate_mdx(args, model_path):
 
 def install_tqdm_hook():
     """Report every tqdm progress bar (model download, inference) as protocol messages"""
-    import tqdm
+    try:
+        import tqdm
+    except ImportError:
+        return
     import tqdm.auto
     import tqdm.std
 
@@ -530,10 +535,14 @@ def separate(args):
 
 def transcribe(args):
     import speech
+    lower_priority()
+    install_tqdm_hook()
     settings = dict(s.split("=", 1) for s in args.setting)
+    settings["device"] = device_key("speech-" + args.provider, args.device)
+    settings["models_dir"] = os.path.join(args.root, "models")
     clips = sorted(f[:-4] for f in os.listdir(args.clips) if f.lower().endswith(".wav"))
 
-    emit(message="Connecting...")
+    emit(message="Starting %s (the first time can take a while)..." % args.provider)
     emit(indeterminate=True)
     provider = speech.load(args.provider).Provider(settings)
 
@@ -581,6 +590,8 @@ def main():
     p.add_argument("--clips", required=True)
     p.add_argument("--language", default="auto")
     p.add_argument("--setting", action="append", default=[])
+    p.add_argument("--root", required=True)
+    p.add_argument("--device", default="auto")
     p.set_defaults(func=transcribe)
 
     args = parser.parse_args()

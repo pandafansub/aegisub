@@ -3,11 +3,14 @@
 A provider is a module of this package, selected by its name, with:
 
     VERSION        bump to make existing installs reinstall REQUIREMENTS
-    REQUIREMENTS   {pip requirement: module it provides}
+    REQUIREMENTS   {device: {pip requirement: module it provides}}, the
+                   devices being "any", or "cuda" and "cpu" (see device_key
+                   in aegisub_ai.py)
     class Provider:
         __init__(self, settings)
-            settings: the provider's options from Aegisub's preferences, as
-            a dict of strings
+            settings: dict of strings, the provider's options from Aegisub's
+            preferences plus "device" (a key of REQUIREMENTS) and
+            "models_dir" (where to keep downloaded models)
         transcribe(self, wav_path, language) -> str
             wav_path: one subtitle line's audio, 16-bit mono WAV
             language: a BCP-47 code such as "pt-BR", or "auto"

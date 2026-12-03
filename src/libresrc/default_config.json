@@ -489,7 +489,10 @@
 					"Model" : "chirp_3"
 				},
 				"Language" : "auto",
-				"Provider" : "Google"
+				"Provider" : "Whisper",
+				"Whisper" : {
+					"Model" : "large-v3-turbo"
+				}
 			}
 		},
 		"Colour Picker" : {
