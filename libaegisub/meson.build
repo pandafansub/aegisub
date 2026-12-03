@@ -67,6 +67,7 @@ if host_machine.system() == 'windows'
         'windows/fs.cpp',
         'windows/log_win.cpp',
         'windows/path_win.cpp',
+        'windows/process_win.cpp',
         'windows/util_win.cpp',
     ]
 else
@@ -75,6 +76,7 @@ else
         'unix/fs.cpp',
         'unix/log.cpp',
         'unix/path.cpp',
+        'unix/process.cpp',
         'unix/util.cpp',
     ]
 endif

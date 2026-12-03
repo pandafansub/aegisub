@@ -598,6 +598,10 @@ namespace {
 
 		// register standard libs
 		preload_modules(L);
+		lua_getglobal(L, "package");
+		lua_getfield(L, -1, "preload");
+		set_field(L, "aegisub.process", luaopen_process);
+		lua_pop(L, 2);
 		stackcheck.check_stack(0);
 
 		// dofile and loadfile are replaced with include

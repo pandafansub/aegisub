@@ -362,6 +362,14 @@ void Automation(wxTreebook *book, Preferences *parent) {
 	wxArrayString ar_choice(4, ar_arr);
 	p->OptionChoice(general, _("Autoreload on Export"), ar_choice, "Automation/Autoreload Mode");
 
+	auto python = p->PageSizer(_("Python"));
+#ifdef __WXMSW__
+	const wxString python_wildcard = _("Programs") + " (*.exe)|*.exe";
+#else
+	const wxString python_wildcard = _("All Files") + " (*)|*";
+#endif
+	p->OptionBrowseFile(python, _("Interpreter (empty: python from PATH)"), "Automation/Python Interpreter", python_wildcard);
+
 	p->SetSizerAndFit(p->sizer);
 }
 

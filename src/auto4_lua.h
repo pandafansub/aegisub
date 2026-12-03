@@ -39,6 +39,9 @@ class wxWindow;
 struct lua_State;
 
 namespace Automation4 {
+	/// Open the aegisub.process module (auto4_lua_process.cpp)
+	int luaopen_process(lua_State *L);
+
 	/// @class LuaAssFile
 	/// @brief Object wrapping an AssFile object for modification through Lua
 	class LuaAssFile {
