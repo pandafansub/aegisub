@@ -73,6 +73,7 @@ class VisualToolDrag final : public VisualTool<VisualToolDragDraggableFeature> {
 
 	bool InitializeDrag(Feature *feature) override;
 	void UpdateDrag(Feature *feature) override;
+	bool GetTextBounds(Feature *feature, Vector2D &top_left, Vector2D &bottom_right, Vector2D &anchor) override;
 	void Draw() override;
 	void OnDoubleClick() override;
 

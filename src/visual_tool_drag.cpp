@@ -78,6 +78,28 @@ void VisualToolDrag::SetToolbar(wxToolBar *tb) {
 	toolbar->Bind(wxEVT_TOOL, &VisualToolDrag::OnSubTool, this);
 }
 
+bool VisualToolDrag::GetTextBounds(Feature *feature, Vector2D &top_left, Vector2D &bottom_right, Vector2D &anchor) {
+	if (feature->type == DRAG_ORIGIN || !feature->line || !GetLineTextBounds(feature->line, top_left, bottom_right))
+		return false;
+
+	// The text was measured where the line is on this frame, along its \move
+	Vector2D p1, p2;
+	int t1, t2;
+	if (!GetLineMove(feature->line, p1, p2, t1, t2)) {
+		anchor = GetLinePosition(feature->line);
+		return true;
+	}
+	const int duration = feature->line->End - feature->line->Start;
+	if (t1 <= 0 && t2 <= 0) {
+		t1 = 0;
+		t2 = duration;
+	}
+	const int time = c->videoController->TimeAtFrame(frame_number) - feature->line->Start;
+	const float k = time <= t1 ? 0.f : time >= t2 ? 1.f : float(time - t1) / (t2 - t1);
+	anchor = p1 + (p2 - p1) * k;
+	return true;
+}
+
 bool VisualToolDrag::LockSelection() const {
 	return line_focus_opt->GetBool();
 }

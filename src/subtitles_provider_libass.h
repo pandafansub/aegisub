@@ -17,10 +17,17 @@
 #include <memory>
 #include <string>
 
+class AssDialogue;
+class AssFile;
 class SubtitlesProvider;
 namespace agi { class BackgroundRunner; }
 
 namespace libass {
 	std::unique_ptr<SubtitlesProvider> Create(std::string const&, agi::BackgroundRunner *br);
 	void CacheFonts();
+
+	/// The box covered by a line's text and outline, not its shadow, at a time
+	/// in milliseconds, in pixels of a width x height frame, as {left, top,
+	/// right, bottom}. False if the line shows nothing then.
+	bool LineBounds(AssFile const& subs, AssDialogue const& line, int time, int width, int height, int bounds[4]);
 }

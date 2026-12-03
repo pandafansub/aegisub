@@ -31,6 +31,7 @@
 
 #include "ass_dialogue.h"
 #include "ass_file.h"
+#include "command/command.h"
 #include "compat.h"
 #include "format.h"
 #include "include/aegisub/context.h"
@@ -81,11 +82,22 @@ VideoBox::VideoBox(wxWindow *parent, bool isDetached, agi::Context *context)
 	toolbarSizer->Add(visualToolBar, wxSizerFlags(1));
 	toolbarSizer->Add(visualSubToolBar, wxSizerFlags());
 
+	// Snapping, below the current tool's buttons. A toolbar of its own: the
+	// tools take every click on theirs.
+	auto snapToolBar = new wxToolBar(this, -1, wxDefaultPosition, wxDefaultSize, wxTB_VERTICAL | wxTB_BOTTOM | wxTB_NODIVIDER | wxTB_FLAT);
+	cmd::Command *snap = cmd::get("video/snap");
+	snapToolBar->AddSeparator();
+	const int snap_id = snapToolBar->AddTool(-1, snap->StrDisplay(context), snap->Icon(OPT_GET("App/Toolbar Icon Size")->GetInt()), snap->GetTooltip("Video"), wxITEM_CHECK)->GetId();
+	snapToolBar->ToggleTool(snap_id, OPT_GET("Video/Snap")->GetBool());
+	snapToolBar->Realize();
+	snapToolBar->Bind(wxEVT_TOOL, [=](wxCommandEvent&) { cmd::call("video/snap", context); });
+	toolbarSizer->Add(snapToolBar, wxSizerFlags());
+
 	// Rulers above and left of the video
 	auto corner = new wxWindow(this, -1);
 	corner->SetMinSize(wxSize(1, 1));
 	corner->SetBackgroundColour(wxSystemSettings::GetColour(wxSYS_COLOUR_BTNFACE));
-	rulers = {corner, new VideoRuler(this, videoDisplay, 0), new VideoRuler(this, videoDisplay, 1)};
+	rulers = {corner, new VideoRuler(this, videoDisplay, 0), new VideoRuler(this, videoDisplay, 1), snapToolBar};
 	auto displaySizer = new wxFlexGridSizer(2, 2, 0, 0);
 	displaySizer->Add(corner, wxSizerFlags().Expand());
 	displaySizer->Add(rulers[1], wxSizerFlags().Expand());
@@ -124,6 +136,7 @@ VideoBox::VideoBox(wxWindow *parent, bool isDetached, agi::Context *context)
 		context->selectionController->AddSelectionListener(&VideoBox::UpdateTimeBoxes, this),
 		context->videoController->AddSeekListener(&VideoBox::UpdateTimeBoxes, this),
 		OPT_SUB("Video/Rulers", [=](agi::OptionValue const&) { UpdateRulers(); }),
+		OPT_SUB("Video/Snap", [=](agi::OptionValue const& opt) { snapToolBar->ToggleTool(snap_id, opt.GetBool()); }),
 	});
 }
 

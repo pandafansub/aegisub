@@ -234,10 +234,12 @@ public:
 	/// Finish moving a guide, removing it instead if remove is set
 	void EndGuideMove(int axis, size_t index, bool remove);
 	void ClearGuides();
-	/// Snap a point in window coordinates, on the axes asked for, to the
-	/// nearest guide or edge or centre of the video within a few pixels, when
-	/// snapping is on. What it snapped to is highlighted until EndSnap.
-	Vector2D Snap(Vector2D point, bool x, bool y);
+	/// Snap a point in window coordinates, on the axes asked for, so that the
+	/// point plus one of its offsets on that axis (in window coordinates)
+	/// lands on the nearest guide or edge or centre of the video within a few
+	/// pixels, when snapping is on. What it snapped to is highlighted until
+	/// EndSnap.
+	Vector2D Snap(Vector2D point, bool x, bool y, std::vector<double> const offsets[2]);
 	void EndSnap();
 	DEFINE_SIGNAL_ADDERS(ViewChanged, AddViewChangeListener)
 };

@@ -79,7 +79,6 @@
         "video/tool/vector_clip",
         "",
         "video/rulers",
-        "video/snap",
         "help/video"
     ]
 }

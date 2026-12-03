@@ -210,6 +210,11 @@ void Video(wxTreebook *book, Preferences *parent) {
 	wxArrayString choice_res(4, cres_arr);
 	p->OptionChoice(resolution, _("Match video resolution on open"), choice_res, "Video/Script Resolution Mismatch");
 
+	auto guides = p->PageSizer(_("Rulers and Guides"));
+	const wxString csnap_arr[] = {_("Text"), _("Anchor"), _("Text and anchor")};
+	wxArrayString choice_snap(3, csnap_arr);
+	p->OptionChoice(guides, _("Snap lines by"), choice_snap, "Video/Snap Mode");
+
 	p->SetSizerAndFit(p->sizer);
 }
 

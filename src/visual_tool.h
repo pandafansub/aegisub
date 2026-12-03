@@ -145,6 +145,8 @@ protected:
 	///	containing both text and drawings.
 	/// Returns a rough estimate when getting the precise extents fails
 	std::pair<Vector2D, Vector2D> GetLineBaseExtents(AssDialogue *diag);
+	/// The box the line's text and outline cover on the current frame, in script coordinates, as rendered by libass
+	bool GetLineTextBounds(AssDialogue *diag, Vector2D &top_left, Vector2D &bottom_right);
 	void GetLineClip(AssDialogue *diag, Vector2D &p1, Vector2D &p2, bool &inverse);
 	std::string GetLineVectorClip(AssDialogue *diag, int &scale, bool &inverse);
 
@@ -204,6 +206,18 @@ private:
 	/// @brief Called at the end of a drag
 	/// @param feature The current feature to process; not necessarily the one clicked on
 	virtual void EndDrag(FeatureType *feature) { }
+
+	/// @brief The box a feature's line covers, for snapping the line by its text
+	/// @param[out] top_left, bottom_right The box, in script coordinates
+	/// @param[out] anchor Where the feature was when measured, in script coordinates
+	/// @return False to snap the feature itself only
+	virtual bool GetTextBounds(FeatureType *feature, Vector2D &top_left, Vector2D &bottom_right, Vector2D &anchor) { return false; }
+
+	/// Offsets from the dragged feature, in window coordinates, of the points
+	/// that snap along each axis
+	std::vector<double> snap_offsets[2];
+	/// Set snap_offsets for dragging a feature, following the snapping mode
+	void SetSnapOffsets(FeatureType *feature);
 
 protected:
 	std::set<FeatureType *> sel_features; ///< Currently selected visual features

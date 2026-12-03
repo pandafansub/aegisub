@@ -689,6 +689,7 @@
 		"Provider" : "FFmpegSource",
 		"Script Resolution Mismatch" : 1,
 		"Snap" : true,
+		"Snap Mode" : 0,
 		"Slider" : {
 			"Fast Jump Step" : 10,
 			"Show Keyframes" : true

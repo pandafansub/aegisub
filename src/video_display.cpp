@@ -666,7 +666,7 @@ void VideoDisplay::DrawGuides() const {
 	}
 }
 
-Vector2D VideoDisplay::Snap(Vector2D point, bool x, bool y) {
+Vector2D VideoDisplay::Snap(Vector2D point, bool x, bool y, std::vector<double> const offsets[2]) {
 	is_snapped[0] = is_snapped[1] = false;
 	if (!OPT_GET("Video/Rulers")->GetBool() || !OPT_GET("Video/Snap")->GetBool())
 		return point;
@@ -680,16 +680,24 @@ Vector2D VideoDisplay::Snap(Vector2D point, bool x, bool y) {
 		targets.insert(targets.end(), {0., size / 2, size});
 
 		double best = 8; // pixels
+		double snapped_offset = 0;
 		for (double target : targets) {
-			const double distance = std::abs(ScriptToWindow(axis, target) - coords[axis]);
-			if (distance <= best) {
-				best = distance;
-				snapped[axis] = target;
-				is_snapped[axis] = true;
+			for (double offset : offsets[axis]) {
+				const double distance = std::abs(ScriptToWindow(axis, target) - (coords[axis] + offset));
+				if (distance <= best) {
+					best = distance;
+					snapped[axis] = target;
+					snapped_offset = offset;
+					is_snapped[axis] = true;
+				}
 			}
 		}
-		if (is_snapped[axis])
-			coords[axis] = ScriptToWindow(axis, snapped[axis]);
+		if (!is_snapped[axis]) continue;
+		coords[axis] = ScriptToWindow(axis, snapped[axis]) - snapped_offset;
+		// Snapped by another point than itself (the text's edge): keep it on a
+		// whole script coordinate rather than give it the edge's fraction
+		if (snapped_offset != 0)
+			coords[axis] = ScriptToWindow(axis, std::round(WindowToScript(axis, coords[axis])));
 	}
 	return Vector2D(coords[0], coords[1]);
 }

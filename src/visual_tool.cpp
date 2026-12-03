@@ -23,11 +23,14 @@
 #include "ass_dialogue.h"
 #include "ass_file.h"
 #include "ass_style.h"
+#include "async_video_provider.h"
 #include "auto4_base.h"
 #include "compat.h"
 #include "include/aegisub/context.h"
 #include "options.h"
+#include "project.h"
 #include "selection_controller.h"
+#include "subtitles_provider_libass.h"
 #include "video_controller.h"
 #include "video_display.h"
 #include "visual_tool_clip.h"
@@ -172,6 +175,29 @@ VisualTool<FeatureType>::VisualTool(VideoDisplay *parent, agi::Context *context)
 }
 
 template<class FeatureType>
+void VisualTool<FeatureType>::SetSnapOffsets(FeatureType *feature) {
+	enum { SNAP_TEXT, SNAP_ANCHOR, SNAP_TEXT_AND_ANCHOR };
+	const int mode = OPT_GET("Video/Snap Mode")->GetInt();
+
+	Vector2D top_left, bottom_right, anchor;
+	const bool text = mode != SNAP_ANCHOR && GetTextBounds(feature, top_left, bottom_right, anchor);
+	for (auto& offsets : snap_offsets) {
+		offsets.clear();
+		if (!text || mode == SNAP_TEXT_AND_ANCHOR)
+			offsets.push_back(0);
+	}
+	if (!text) return;
+
+	// The edges and the centre of the text
+	const Vector2D origin = FromScriptCoords(anchor);
+	for (Vector2D point : {top_left, (top_left + bottom_right) / 2, bottom_right}) {
+		const Vector2D offset = FromScriptCoords(point) - origin;
+		snap_offsets[0].push_back(offset.X());
+		snap_offsets[1].push_back(offset.Y());
+	}
+}
+
+template<class FeatureType>
 void VisualTool<FeatureType>::OnMouseEvent(wxMouseEvent &event) {
 	bool left_click = event.LeftDown();
 	bool left_double = event.LeftDClick();
@@ -210,7 +236,7 @@ void VisualTool<FeatureType>::OnMouseEvent(wxMouseEvent &event) {
 				delta = delta.SingleAxis();
 			if (active_feature) {
 				const Vector2D start = active_feature->DragStart();
-				delta = parent->Snap(start + delta, !shift_down || delta.X() != 0, !shift_down || delta.Y() != 0) - start;
+				delta = parent->Snap(start + delta, !shift_down || delta.X() != 0, !shift_down || delta.Y() != 0, snap_offsets) - start;
 			}
 			for (auto sel : sel_features)
 				sel->UpdateDrag(delta, false);
@@ -272,6 +298,7 @@ void VisualTool<FeatureType>::OnMouseEvent(wxMouseEvent &event) {
 
 			if (InitializeDrag(active_feature)) {
 				for (auto sel : sel_features) sel->StartDrag();
+				SetSnapOffsets(active_feature);
 				dragging = true;
 				parent->CaptureMouse();
 			}
@@ -619,6 +646,22 @@ std::pair<Vector2D, Vector2D> VisualToolBase::GetLineBaseExtents(AssDialogue *di
 		}
 		return std::make_pair(Vector2D(0, 0), Vector2D(width, height));
 	}
+}
+
+bool VisualToolBase::GetLineTextBounds(AssDialogue *diag, Vector2D &top_left, Vector2D &bottom_right) {
+	auto provider = c->project->VideoProvider();
+	if (!provider) return false;
+
+	// Rendered at the video's resolution, as the display shows it
+	const int width = provider->GetWidth(), height = provider->GetHeight();
+	int bounds[4];
+	if (!libass::LineBounds(*c->ass, *diag, c->videoController->TimeAtFrame(frame_number), width, height, bounds))
+		return false;
+
+	const Vector2D scale = script_res / Vector2D(width, height);
+	top_left = Vector2D(bounds[0], bounds[1]) * scale;
+	bottom_right = Vector2D(bounds[2], bounds[3]) * scale;
+	return true;
 }
 
 void VisualToolBase::GetLineClip(AssDialogue *diag, Vector2D &p1, Vector2D &p2, bool &inverse) {

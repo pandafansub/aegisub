@@ -20,8 +20,9 @@ feature_12 includes is still here; see that release's notes for those features.
   - Drag from a ruler onto the video to add a guide; drag a guide off the video to remove it.
   - Guides are saved in the script.
   - Their colour is set in *Preferences > Colours > Guides*.
-  - The magnet button snaps the handle being dragged to the guides and to the edges and centre
-    of the video.
+  - The magnet button, below the tool buttons, snaps what you drag to the guides and to the
+    edges and centre of the video. A line snaps by the edges and centre of its text, by its
+    anchor or by both (*Preferences > Video > Snap lines by*); other handles snap themselves.
 - **Drag tool**: when lines overlap, the selected line gets the click.
   - **Line Focus** mode (button on the Drag tool's toolbar) shows handles only for the selected
     lines.
