@@ -43,8 +43,8 @@ if (!(Test-Path luajson)) {
 
 # Avisynth
 if (!(Test-Path AviSynthPlus64)) {
-	$avsReleases = Invoke-WebRequest "https://api.github.com/repos/AviSynth/AviSynthPlus/releases/latest" -Headers $GitHeaders -UseBasicParsing | ConvertFrom-Json
-	$avsUrl = $avsReleases.assets[0].browser_download_url
+	# Pinned: newer releases no longer ship the x64\Output layout expected by fragment_codecs.iss
+	$avsUrl = "https://github.com/AviSynth/AviSynthPlus/releases/download/v3.7.3/AviSynthPlus_3.7.3_20230715-filesonly.7z"
 	Invoke-WebRequest $avsUrl -OutFile AviSynthPlus.7z -UseBasicParsing
 	7z x AviSynthPlus.7z
 	Rename-Item (Get-ChildItem -Filter "AviSynthPlus_*" -Directory) AviSynthPlus64
@@ -84,6 +84,10 @@ if (!(Test-Path BestSource)) {
 	Invoke-WebRequest $bsUrl -OutFile bestsource.7z -UseBasicParsing
 	7z x bestsource.7z
 	Remove-Item bestsource.7z
+	# Newer releases ship a versioned DLL name (e.g. BestSource-R23-win64-clang-vs-only.dll)
+	if (!(Test-Path BestSource.dll)) {
+		Get-ChildItem -Filter "*.dll" | Select-Object -First 1 | Rename-Item -NewName BestSource.dll
+	}
 	Set-Location $DepsDir
 }
 
@@ -91,8 +95,8 @@ if (!(Test-Path BestSource)) {
 if (!(Test-Path SCXVid)) {
 	$scxDir = New-Item -ItemType Directory SCXVid
 	Set-Location $scxDir
-	$scxReleases = Invoke-WebRequest "https://api.github.com/repos/dubhater/vapoursynth-scxvid/releases/latest" -Headers $GitHeaders -UseBasicParsing | ConvertFrom-Json
-	$scxUrl = "https://github.com/dubhater/vapoursynth-scxvid/releases/download/" + $scxReleases.tag_name + "/vapoursynth-scxvid-v1-win64.7z"
+	# Pinned: repository was moved and the releases API now answers with a redirect; v1 is the only release
+	$scxUrl = "https://github.com/dubhater/vapoursynth-scxvid/releases/download/v1/vapoursynth-scxvid-v1-win64.7z"
 	Invoke-WebRequest $scxUrl -OutFile vapoursynth-scxvid-v1-win64.7z -UseBasicParsing
 	7z x vapoursynth-scxvid-v1-win64.7z
 	Remove-Item vapoursynth-scxvid-v1-win64.7z

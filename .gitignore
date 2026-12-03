@@ -47,3 +47,5 @@ subprojects/hunspell-*
 subprojects/uchardet-*
 subprojects/vapoursynth
 subprojects/xxHash-*
+subprojects/.wraplock
+subprojects/checkasm*
