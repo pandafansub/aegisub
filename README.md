@@ -55,7 +55,9 @@ The AI tools run in Python.
   - It captures stdout and stderr separately.
   - It can be cancelled from the progress dialog.
   - Its Python interpreter is set in *Preferences > Automation*.
-- **The installer ships DependencyControl v0.9.1.**
+- **DependencyControl v0.9.1** is included in the installer, the portable zip, the AppImage and
+  the macOS app. AppImage and macOS builds copy it into the user's automation folder on first
+  run, where it can update itself.
 
 ### Build
 
@@ -101,7 +103,8 @@ meson test -C build "gtest main"
 - `meson compile -C build win-installer` builds the installer, `build\Aegisub-<version>.exe`. It
   downloads DependencyControl, Python, AviSynth+, VapourSynth and similar components.
 - `meson compile -C build win-portable` builds the portable version,
-  `build\aegisub-portable-64.zip`.
+  `build\aegisub-portable-64.zip`, with DependencyControl and Python. Build the installer first:
+  the portable version reuses the files it downloads.
 
 ## Building on Linux/macOS
 
@@ -112,6 +115,8 @@ Building on Linux and macOS has not been tested for this version. The steps are 
 meson setup build --buildtype=release
 meson compile -C build
 ```
+
+DependencyControl is downloaded during setup and bundled; pass `-Ddepctrl=disabled` to leave it out.
 
 ## License
 

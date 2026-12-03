@@ -57,3 +57,10 @@ install_data(
     'ai/speech/google.py',
     'ai/speech/whisper.py',
     install_dir: automation_dir / 'ai' / 'speech')
+
+# DependencyControl, copied into the user's automation folder on first run
+# (the Windows installer installs it there itself)
+if host_machine.system() != 'windows'
+    subproject('depctrl', required: get_option('depctrl'),
+               default_options: ['install_dir=' + dataroot / 'depctrl'])
+endif

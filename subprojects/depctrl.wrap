@@ -1,0 +1,7 @@
+[wrap-file]
+directory = depctrl-0.9.1
+source_url = https://github.com/TypesettingTools/DependencyControl/releases/download/v0.9.1/DependencyControl-v0.9.1.zip
+source_filename = DependencyControl-v0.9.1.zip
+source_hash = 84f97da5eaee5fa44c73fdecfbf68677c3ba05973acc44a13eec02efc9833d00
+lead_directory_missing = true
+patch_directory = depctrl

@@ -65,6 +65,7 @@
 #include <libaegisub/path.h>
 #include <libaegisub/util.h>
 
+#include <boost/filesystem/operations.hpp>
 #include <boost/interprocess/streams/bufferstream.hpp>
 #include <boost/locale.hpp>
 #include <locale>
@@ -102,6 +103,29 @@ AegisubApp::AegisubApp() {
 
 namespace {
 wxDEFINE_EVENT(EVT_CALL_THUNK, ValueEvent<agi::dispatch::Thunk>);
+}
+
+/// Copy the DependencyControl bundled in ?data/depctrl into the user's
+/// automation folder if it is not there yet. Run from there, it can update
+/// itself; the bundled copy may be read-only (AppImage, app bundle).
+static void InstallBundledDependencyControl() {
+	const auto bundled = config::path->Decode("?data/depctrl");
+	const auto automation = config::path->Decode("?user/automation");
+	if (!agi::fs::DirectoryExists(bundled) || agi::fs::FileExists(automation/"include"/"l0"/"DependencyControl.moon"))
+		return;
+	try {
+		for (auto const& entry : boost::filesystem::recursive_directory_iterator(bundled)) {
+			if (boost::filesystem::is_regular_file(entry.status()))
+				agi::fs::Copy(entry.path(), automation/entry.path().lexically_relative(bundled));
+		}
+		LOG_I("automation") << "Installed DependencyControl into " << automation;
+	}
+	catch (std::exception const& e) {
+		LOG_E("automation") << "Could not install DependencyControl: " << e.what();
+	}
+	catch (agi::Exception const& e) {
+		LOG_E("automation") << "Could not install DependencyControl: " << e.GetMessage();
+	}
 }
 
 /// Message displayed when an exception has occurred.
@@ -287,6 +311,7 @@ bool AegisubApp::OnInit() {
 
 		// Load Automation scripts
 		StartupLog("Load global Automation scripts");
+		InstallBundledDependencyControl();
 		config::global_scripts = new Automation4::AutoloadScriptManager(OPT_GET("Path/Automation/Autoload")->GetString());
 
 		// Load export filters
