@@ -75,6 +75,13 @@ if ($exactGitTag -match $semVerMatch) {
   }
 }
 
+if (!$version.ContainsKey('INSTALLER_VERSION')) {
+  # No version tag in the history, as version.sh does
+  $version['TAGGED_RELEASE'] = $false
+  $version['RESOURCE_BASE_VERSION'] = @('0', '0', '0')
+  $version['INSTALLER_VERSION'] = '0.0.0'
+}
+
 $version['BUILD_GIT_VERSION_NUMBER'] = $gitRevision
 $version['BUILD_GIT_VERSION_STRING'] = $gitVersionString
 

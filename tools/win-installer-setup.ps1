@@ -29,7 +29,7 @@ $depCtrlMarker = "DependencyControl\version.txt"
 if (!(Test-Path $depCtrlMarker) -or (Get-Content $depCtrlMarker) -ne $DepCtrlVersion) {
 	if (Test-Path DependencyControl) { Remove-Item -Recurse -Force DependencyControl }
 	Invoke-WebRequest "https://github.com/TypesettingTools/DependencyControl/releases/download/v$DepCtrlVersion/DependencyControl-v$DepCtrlVersion.zip" -OutFile DependencyControl.zip -UseBasicParsing
-	Expand-Archive -LiteralPath DependencyControl.zip -DestinationPath DependencyControl
+	7z x DependencyControl.zip -oDependencyControl -y
 	Remove-Item DependencyControl.zip
 	Set-Content -Path $depCtrlMarker -Value $DepCtrlVersion
 }
@@ -82,7 +82,7 @@ if (!(Test-Path L-SMASH-Works)) {
 	$lsmasReleases = Invoke-WebRequest "https://api.github.com/repos/AkarinVS/L-SMASH-Works/releases/latest" -Headers $GitHeaders -UseBasicParsing | ConvertFrom-Json
 	$lsmasUrl = "https://github.com/AkarinVS/L-SMASH-Works/releases/download/" + $lsmasReleases.tag_name + "/release-x86_64-cachedir-cwd.zip"
 	Invoke-WebRequest $lsmasUrl -OutFile release-x86_64-cachedir-cwd.zip -UseBasicParsing
-	Expand-Archive -LiteralPath release-x86_64-cachedir-cwd.zip -DestinationPath L-SMASH-Works
+	7z x release-x86_64-cachedir-cwd.zip -oL-SMASH-Works -y
 	Remove-Item release-x86_64-cachedir-cwd.zip
 }
 
@@ -133,7 +133,7 @@ if (!(Test-Path VC_redist)) {
 if (!(Test-Path XAudio2_redist)) {
 	New-Item -ItemType Directory XAudio2_redist
 	Invoke-WebRequest https://www.nuget.org/api/v2/package/Microsoft.XAudio2.Redist/1.2.11 -OutFile XAudio2Redist.zip
-	Expand-Archive -LiteralPath XAudio2Redist.zip -DestinationPath XAudio2_redist
+	7z x XAudio2Redist.zip -oXAudio2_redist -y
 	Remove-Item XAudio2Redist.zip
 }
 
