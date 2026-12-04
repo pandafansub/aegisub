@@ -151,7 +151,7 @@ public:
 		columns->Add(Column(_("User data"), backup::Root::User), wxSizerFlags(1).Expand().Border(wxRIGHT));
 		if (!backup::IsPortable()) {
 			auto data = Column(_("Installation folder"), backup::Root::Data);
-			auto note = new wxStaticText(this, -1, _("Restoring these only adds files\nthat are missing."));
+			auto note = new wxStaticText(static_cast<wxStaticBoxSizer *>(data)->GetStaticBox(), -1, _("Restoring these only adds files\nthat are missing."));
 			data->Add(note, wxSizerFlags().Border(wxALL, 3));
 			columns->Add(data, wxSizerFlags(1).Expand());
 		}

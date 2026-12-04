@@ -40,6 +40,7 @@
 #include <sstream>
 #include <wx/datetime.h>
 #include <wx/intl.h>
+#include <wx/log.h>
 #include <wx/wfstream.h>
 #include <wx/zipstrm.h>
 
@@ -87,6 +88,43 @@ std::vector<agi::fs::path> FilesOf(agi::fs::path const& path) {
 	return files;
 }
 
+/// Path of the item that holds the files directly in the user folder not
+/// claimed by another item
+const char *ROOT_FILES = "*";
+
+/// Files directly in the user folder that no other item backs up
+std::vector<agi::fs::path> RootFiles(agi::fs::path const& root) {
+	std::vector<agi::fs::path> files;
+	boost::system::error_code ec;
+	for (bfs::directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec)) {
+		if (!bfs::is_regular_file(it->status())) continue;
+		auto name = it->path().filename().string();
+		// Write tests, and backups saved there
+		if (name.compare(0, 20, ".aegisub-write-test-") == 0 || agi::fs::HasExtension(name, "zip") ||
+			agi::fs::HasExtension(name, "tmp"))
+			continue;
+
+		bool claimed = false;
+		for (auto const& item : backup::Items()) {
+			if (item.root != backup::Root::User) continue;
+			for (auto const& path : item.paths)
+				claimed = claimed || path == name;
+		}
+		if (!claimed)
+			files.push_back(it->path());
+	}
+	std::sort(files.begin(), files.end());
+	return files;
+}
+
+/// Files of one of an item's paths
+std::vector<agi::fs::path> ItemFiles(backup::Item const& item, std::string const& path) {
+	auto root = config::path->Decode(item.root == backup::Root::User ? "?user" : "?data");
+	if (path == ROOT_FILES)
+		return RootFiles(root);
+	return FilesOf(root/path);
+}
+
 /// Can files be created in this folder (or in the closest folder that exists)?
 bool Writable(agi::fs::path dir) {
 	boost::system::error_code ec;
@@ -126,7 +164,10 @@ backup::Item const *ItemOf(std::string const& name, std::string *relative) {
 		if (name.compare(0, prefix.size(), prefix) != 0) continue;
 		std::string rel = name.substr(prefix.size());
 		for (auto const& path : item.paths) {
-			if (rel == path || rel.compare(0, path.size() + 1, path + "/") == 0) {
+			bool match = path == ROOT_FILES
+				? rel.find('/') == std::string::npos
+				: rel == path || rel.compare(0, path.size() + 1, path + "/") == 0;
+			if (match) {
 				*relative = rel;
 				return &item;
 			}
@@ -153,6 +194,8 @@ void WriteFile(agi::fs::path const& dest, std::string const& data) {
 	file.Get().write(data.data(), data.size());
 }
 
+/// Callers create a wxLogNull: wx would otherwise show its own error messages
+/// for files that are not zips, before ours
 std::unique_ptr<wxZipInputStream> OpenZip(agi::fs::path const& zip, std::unique_ptr<wxFFileInputStream> &file) {
 	file.reset(new wxFFileInputStream(zip.wstring()));
 	if (!file->IsOk())
@@ -179,6 +222,7 @@ wxString Item::Name() const {
 	if (id == "dictionaries") return _("Dictionaries and added words");
 	if (id == "history") return _("Recent files and histories");
 	if (id == "autosave") return _("Autosaves and recovered files");
+	if (id == "root_files") return _("Other files in the user folder");
 	if (id == "data_automation") return _("Automation scripts");
 	if (id == "data_dictionaries") return _("Dictionaries");
 	return wxString::FromUTF8(id);
@@ -196,6 +240,8 @@ std::vector<Item> const& Items() {
 			{"dictionaries", Root::User, {"dictionaries"}, true, false, false},
 			{"history", Root::User, {"mru.json", "shift_history.json"}, false, true, false},
 			{"autosave", Root::User, {"autosave", "autoback", "recovered"}, false, false, false},
+			// Must come after every other user folder item, which claim their own files
+			{"root_files", Root::User, {ROOT_FILES}, true, false, false},
 			{"data_automation", Root::Data, {"automation/autoload", "automation/include"}, false, false, true},
 			{"data_dictionaries", Root::Data, {"dictionaries"}, false, false, true},
 		};
@@ -216,9 +262,8 @@ bool IsPortable() {
 
 ItemSize SizeOf(Item const& item) {
 	ItemSize size;
-	auto root = RootDir(item.root);
 	for (auto const& path : item.paths) {
-		for (auto const& file : FilesOf(root/path)) {
+		for (auto const& file : ItemFiles(item, path)) {
 			boost::system::error_code ec;
 			auto bytes = bfs::file_size(file, ec);
 			if (ec) continue;
@@ -241,7 +286,7 @@ bool Create(agi::fs::path const& zip, std::vector<Item const *> const& items,
 	for (auto item : items) {
 		auto root = RootDir(item->root);
 		for (auto const& path : item->paths) {
-			for (auto const& file : FilesOf(root/path))
+			for (auto const& file : ItemFiles(*item, path))
 				files.push_back({file, RootPrefix(item->root) + file.lexically_relative(root).generic_string()});
 		}
 		ids.push_back(item->id);
@@ -301,6 +346,7 @@ bool Create(agi::fs::path const& zip, std::vector<Item const *> const& items,
 }
 
 ArchiveInfo Inspect(agi::fs::path const& zip) {
+	wxLogNull no_wx_errors;
 	std::unique_ptr<wxFFileInputStream> file;
 	auto stream = OpenZip(zip, file);
 
@@ -400,6 +446,7 @@ size_t Restore(agi::fs::path const& zip, ArchiveInfo const& info,
 	boost::system::error_code ec;
 	bfs::remove_all(pending_dir, ec);
 
+	wxLogNull no_wx_errors;
 	std::unique_ptr<wxFFileInputStream> file;
 	auto stream = OpenZip(zip, file);
 
