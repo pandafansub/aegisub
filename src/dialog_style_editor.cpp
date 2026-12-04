@@ -392,6 +392,35 @@ DialogStyleEditor::DialogStyleEditor(wxWindow *parent, AssStyle *style, agi::Con
 
 	previewButton->Bind(EVT_COLOR, &DialogStyleEditor::OnPreviewColourChange, this);
 	FontName->Bind(wxEVT_TEXT_ENTER, &DialogStyleEditor::OnCommandPreviewUpdate, this);
+#ifdef __WXGTK__
+	// As in the native Windows control: after typing part of a name, Up/Down
+	// jump to the first font starting with it instead of the next list entry
+	FontName->Bind(wxEVT_KEY_DOWN, [this](wxKeyEvent &evt) {
+		int key = evt.GetKeyCode();
+		bool arrow = key == WXK_UP || key == WXK_DOWN || key == WXK_NUMPAD_UP || key == WXK_NUMPAD_DOWN;
+		wxString text = FontName->GetValue();
+		int sel = FontName->GetSelection();
+		if (!arrow || evt.HasAnyModifiers() || FontName->IsPopupShown() || text.empty() ||
+			(sel != wxNOT_FOUND && FontName->GetString(sel) == text)) {
+			evt.Skip();
+			return;
+		}
+
+		wxString prefix = text.Lower();
+		for (unsigned int i = 0; i < FontName->GetCount(); ++i) {
+			if (!FontName->GetString(i).Lower().StartsWith(prefix)) continue;
+
+			FontName->SetSelection(i);
+			wxCommandEvent changed(wxEVT_COMBOBOX, FontName->GetId());
+			changed.SetEventObject(FontName);
+			changed.SetInt(i);
+			changed.SetString(FontName->GetString(i));
+			FontName->GetEventHandler()->ProcessEvent(changed);
+			return;
+		}
+		evt.Skip();
+	});
+#endif
 	PreviewText->Bind(wxEVT_TEXT, &DialogStyleEditor::OnPreviewTextChange, this);
 
 	Bind(wxEVT_BUTTON, std::bind(&DialogStyleEditor::Apply, this, true, true), wxID_OK);
