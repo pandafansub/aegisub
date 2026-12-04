@@ -31,7 +31,11 @@ VideoRuler::VideoRuler(wxWindow *parent, VideoDisplay *display, int axis)
 , view_connection(display->AddViewChangeListener([this] { Refresh(false); }))
 {
 	SetBackgroundStyle(wxBG_STYLE_PAINT);
+#if wxCHECK_VERSION(3, 1, 0)
 	int thickness = FromDIP(18);
+#else
+	int thickness = int(18 * GetContentScaleFactor());
+#endif
 	SetMinSize(axis ? wxSize(thickness, -1) : wxSize(-1, thickness));
 	SetToolTip(_("Drag onto the video to add a guide. Drag a guide off the video to remove it."));
 
