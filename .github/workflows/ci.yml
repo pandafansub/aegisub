@@ -172,6 +172,9 @@ jobs:
       - name: Run test
         run: meson test -C build --verbose "gtest main"
 
+      - name: Check aegisub-cli
+        run: ./build/aegisub-cli --version
+
       # Windows artifacts
       - name: Generate Windows installer
         if: matrix.config.os == 'windows-latest'
