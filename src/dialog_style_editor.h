@@ -39,6 +39,7 @@ class wxArrayString;
 class wxCheckBox;
 class wxChildFocusEvent;
 class wxComboBox;
+class wxOwnerDrawnComboBox;
 class wxCommandEvent;
 class wxRadioBox;
 class wxSpinCtrl;
@@ -70,7 +71,13 @@ class DialogStyleEditor final : public wxDialog {
 	AssStyleStorage *store;
 
 	wxTextCtrl *StyleName;
+#ifdef __WXGTK__
+	/// GTK's native combo box shows thousands of fonts as a menu as tall as the
+	/// screen, and it can close right after opening
+	wxOwnerDrawnComboBox *FontName;
+#else
 	wxComboBox *FontName;
+#endif
 	wxCheckBox *BoxBold;
 	wxCheckBox *BoxItalic;
 	wxCheckBox *BoxUnderline;

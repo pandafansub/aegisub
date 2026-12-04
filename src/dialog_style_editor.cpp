@@ -58,6 +58,9 @@
 #include <wx/bmpbuttn.h>
 #include <wx/checkbox.h>
 #include <wx/msgdlg.h>
+#ifdef __WXGTK__
+#include <wx/odcombo.h>
+#endif
 #include <wx/sizer.h>
 #include <wx/spinctrl.h>
 #include <wx/stattext.h>
@@ -186,7 +189,12 @@ DialogStyleEditor::DialogStyleEditor(wxWindow *parent, AssStyle *style, agi::Con
 
 	// Create controls
 	StyleName = new wxTextCtrl(this, -1, to_wx(style->name));
+#ifdef __WXGTK__
+	FontName = new wxOwnerDrawnComboBox(this, -1, to_wx(style->font), wxDefaultPosition, wxSize(150, -1), 0, nullptr, wxCB_DROPDOWN);
+	FontName->SetPopupMaxHeight(FontName->GetCharHeight() * 25);
+#else
 	FontName = new wxComboBox(this, -1, to_wx(style->font), wxDefaultPosition, wxSize(150, -1), 0, nullptr, wxCB_DROPDOWN);
+#endif
 	auto FontSize = num_text_ctrl(&work->fontsize, 0, 10000.0, 1.0, 0);
 	BoxBold = new wxCheckBox(this, -1, _("&Bold"));
 	BoxItalic = new wxCheckBox(this, -1, _("&Italic"));
