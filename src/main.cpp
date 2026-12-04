@@ -38,6 +38,7 @@
 #include "include/aegisub/hotkey.h"
 
 #include "auto4_base.h"
+#include "backup.h"
 #include "auto4_lua_factory.h"
 #include "compat.h"
 #include "crash_writer.h"
@@ -194,6 +195,11 @@ bool AegisubApp::OnInit() {
 #ifdef _DEBUG
 	agi::log::log->Subscribe(agi::make_unique<agi::log::EmitSTDOUT>());
 #endif
+
+	// A restore that was not applied when Aegisub last exited. The portable
+	// user folder is ?data, which is only decided below, so check both.
+	backup::ApplyPending(config::path->Decode("?user"));
+	backup::ApplyPending(config::path->Decode("?data"));
 
 	// Set config file
 	StartupLog("Load local configuration");
@@ -386,11 +392,18 @@ int AegisubApp::OnExit() {
 	}
 
 	delete config::opt;
+	config::opt = nullptr;
 	delete config::mru;
+	config::mru = nullptr;
 	hotkey::clear();
 	cmd::clear();
 
 	delete config::global_scripts;
+
+	// Now that the settings have been written, apply a restored backup over them
+	backup::ApplyPending(config::path->Decode("?user"));
+	if (backup::RestartRequested())
+		RestartAegisub();
 
 	AssExportFilterChain::Clear();
 
@@ -418,11 +431,12 @@ agi::Context& AegisubApp::NewProjectContext() {
 	return *frame->context;
 }
 
-void AegisubApp::CloseAll() {
+bool AegisubApp::CloseAll() {
 	for (auto frame : frames) {
 		if (!frame->Close())
-			break;
+			return false;
 	}
+	return true;
 }
 
 void AegisubApp::UnhandledException(bool stackWalk) {

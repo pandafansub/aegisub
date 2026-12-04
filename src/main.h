@@ -63,7 +63,8 @@ public:
 	AegisubLocale locale;
 
 	agi::Context& NewProjectContext();
-	void CloseAll();
+	/// @return false if closing a window was cancelled
+	bool CloseAll();
 
 	// Apple events
 	void MacOpenFiles(wxArrayString const& filenames)

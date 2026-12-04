@@ -100,12 +100,21 @@ int SmallestPowerOf2(int x) {
 
 #ifndef __WXMAC__
 void RestartAegisub() {
-	config::opt->Flush();
+	// Null once Aegisub has started exiting and written its settings
+	if (config::opt)
+		config::opt->Flush();
 
 #if defined(__WXMSW__)
 	wxExecute("\"" + wxStandardPaths::Get().GetExecutablePath() + "\"");
 #else
-	wxExecute(wxStandardPaths::Get().GetExecutablePath());
+	// Inside an AppImage the executable is in a mount that goes away on exit
+	wxString exe = wxStandardPaths::Get().GetExecutablePath();
+	wxString appimage;
+	if (wxGetEnv("APPIMAGE", &appimage) && !appimage.empty())
+		exe = appimage;
+	wxWCharBuffer path = exe.wc_str();
+	const wchar_t *argv[] = { path.data(), nullptr };
+	wxExecute(argv);
 #endif
 }
 #endif
