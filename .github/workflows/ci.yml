@@ -12,10 +12,18 @@ on:
       - feature
   workflow_dispatch:
 
+# Cancel superseded runs of the same branch/PR
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: ${{ matrix.config.name }}
     runs-on: ${{ matrix.config.os }}
+    env:
+      # Needed for ccache hits on files built with precompiled headers
+      CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
 
     strategy:
       fail-fast: false
@@ -139,6 +147,21 @@ jobs:
           wx=libwxgtk3.2-dev
           apt-cache show $wx > /dev/null 2>&1 || wx=libwxgtk3.0-gtk3-dev
           sudo apt-get install ninja-build build-essential libx11-dev $wx libfreetype6-dev pkg-config libfontconfig1-dev libass-dev libasound2-dev libffms2-dev intltool libboost-all-dev libhunspell-dev libuchardet-dev libpulse-dev libopenal-dev libxxhash-dev nasm
+
+      # Meson picks up ccache/sccache automatically when it is on PATH
+      - name: Setup compiler cache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ${{ matrix.config.name }}
+          variant: ${{ matrix.config.msvc && 'sccache' || 'ccache' }}
+          max-size: 2G
+
+      - name: Cache subproject downloads
+        uses: actions/cache@v4
+        with:
+          path: subprojects/packagecache
+          key: packagecache-${{ hashFiles('subprojects/*.wrap') }}
+          restore-keys: packagecache-
 
       - name: Configure
         run: |
