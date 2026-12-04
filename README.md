@@ -73,14 +73,26 @@ The AI tools run in Python.
 settings, scripts and Python environment.
 
 ```sh
-aegisub-cli macros subs.ass                           # list the macros
+# List the macros that can run on a file
+aegisub-cli macros subs.ass
+
+# Run a macro and save the result to another file
 aegisub-cli run subs.ass "Apply karaoke template" -o out.ass
-aegisub-cli run subs.ass "My Script/Macro" --lines 1-5 --set field=value --button OK --in-place
-aegisub-cli convert subs.ass subs.srt                 # format from the extension
+
+# Run it on lines 1 to 5 only, saving over the input file
+aegisub-cli run subs.ass "Strip tags" --lines 1-5 --in-place
+
+# Answer the dialog a macro shows: fill its "prefix" field, then press "Apply"
+# (add -v to see the fields and buttons of each dialog)
+aegisub-cli run subs.ass "My Script/Add Prefix" --set prefix=">> " --button Apply -o out.ass
+
+# Other tools
+aegisub-cli convert subs.ass subs.srt          # the format follows the extension
 aegisub-cli resample subs.ass 1920x1080 -o out.ass
-aegisub-cli fonts subs.ass --zip fonts.zip
-aegisub-cli vocals episode.mkv                        # episode.vocals.flac
-aegisub-cli backup -o settings.zip / aegisub-cli restore settings.zip
+aegisub-cli fonts subs.ass --zip fonts.zip     # copy the fonts the file uses
+aegisub-cli vocals episode.mkv                 # writes episode.vocals.flac
+aegisub-cli backup -o settings.zip             # settings, scripts, catalogs...
+aegisub-cli restore settings.zip
 ```
 
 See `aegisub-cli --help` for the options. On Windows, `aegisub-cli.exe` is installed next to
