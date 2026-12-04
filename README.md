@@ -27,7 +27,7 @@ feature_12 includes is still here; see that release's notes for those features.
   - **Line Focus** mode (button on the Drag tool's toolbar) shows handles only for the selected
     lines.
   - In that mode, clicking the video never changes the selection.
-- **VSync off on Windows**: removes freezes of up to ~0.6 s when using the visual tools (port of
+- **VSync off on Windows and Linux**: removes freezes of up to ~0.6 s when using the visual tools (port of
   [TypesettingTools/Aegisub#748](https://github.com/TypesettingTools/Aegisub/pull/748)).
 
 ### Audio (AI)

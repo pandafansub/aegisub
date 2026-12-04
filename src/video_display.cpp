@@ -89,6 +89,71 @@ static bool DisableVSync() {
 	using SwapIntervalFunction = BOOL (WINAPI *)(int);
 	return reinterpret_cast<SwapIntervalFunction>(address)(0) != FALSE;
 }
+#elif defined(__WXGTK__)
+#include <cstring>
+#include <dlfcn.h>
+
+/// Same as the Windows version: buffer swaps that wait for the display refresh
+/// make the visual tools lag behind the mouse.
+/// wxGTK uses EGL (wx >= 3.2 on Wayland) or GLX. The functions are looked up at
+/// run time so that neither library has to be linked directly.
+template<typename Function>
+static Function GetSymbol(const char *name) {
+	return reinterpret_cast<Function>(dlsym(RTLD_DEFAULT, name));
+}
+
+static bool HasExtension(const char *list, const char *name) {
+	if (!list) return false;
+	size_t len = strlen(name);
+	for (const char *p = list; (p = strstr(p, name)); p += len) {
+		if ((p == list || p[-1] == ' ') && (p[len] == ' ' || p[len] == '\0'))
+			return true;
+	}
+	return false;
+}
+
+static bool DisableVSync() {
+	auto egl_get_current_context = GetSymbol<void *(*)()>("eglGetCurrentContext");
+	if (egl_get_current_context && egl_get_current_context()) {
+		auto egl_get_current_display = GetSymbol<void *(*)()>("eglGetCurrentDisplay");
+		auto egl_swap_interval = GetSymbol<unsigned (*)(void *, int)>("eglSwapInterval");
+		return egl_get_current_display && egl_swap_interval
+			&& egl_swap_interval(egl_get_current_display(), 0);
+	}
+
+	auto glx_get_current_context = GetSymbol<void *(*)()>("glXGetCurrentContext");
+	auto glx_get_current_display = GetSymbol<void *(*)()>("glXGetCurrentDisplay");
+	auto glx_get_current_drawable = GetSymbol<unsigned long (*)()>("glXGetCurrentDrawable");
+	auto glx_query_extensions = GetSymbol<const char *(*)(void *, int)>("glXQueryExtensionsString");
+	auto glx_get_proc_address = GetSymbol<void *(*)(const unsigned char *)>("glXGetProcAddressARB");
+	auto x_default_screen = GetSymbol<int (*)(void *)>("XDefaultScreen");
+	if (!glx_get_current_context || !glx_get_current_display || !glx_get_current_drawable ||
+		!glx_query_extensions || !glx_get_proc_address || !x_default_screen ||
+		!glx_get_current_context())
+		return false;
+
+	void *display = glx_get_current_display();
+	const char *extensions = glx_query_extensions(display, x_default_screen(display));
+
+	// The function pointers are only valid if the extension is supported
+	if (HasExtension(extensions, "GLX_EXT_swap_control")) {
+		using SwapIntervalEXT = void (*)(void *, unsigned long, int);
+		auto swap_interval = reinterpret_cast<SwapIntervalEXT>(
+			glx_get_proc_address(reinterpret_cast<const unsigned char *>("glXSwapIntervalEXT")));
+		if (swap_interval) {
+			swap_interval(display, glx_get_current_drawable(), 0);
+			return true;
+		}
+	}
+	if (HasExtension(extensions, "GLX_MESA_swap_control")) {
+		using SwapIntervalMESA = int (*)(unsigned);
+		auto swap_interval = reinterpret_cast<SwapIntervalMESA>(
+			glx_get_proc_address(reinterpret_cast<const unsigned char *>("glXSwapIntervalMESA")));
+		if (swap_interval)
+			return swap_interval(0) == 0;
+	}
+	return false;
+}
 #endif
 
 /// An OpenGL error occurred while uploading or displaying a frame
@@ -179,7 +244,7 @@ bool VideoDisplay::InitContext() {
 	if (!SetCurrent(*context))
 		return false;
 	glContext = std::move(context);
-#ifdef __WXMSW__
+#if defined(__WXMSW__) || defined(__WXGTK__)
 	if (!DisableVSync())
 		LOG_W("video/display") << "Could not disable vertical synchronization";
 #endif
