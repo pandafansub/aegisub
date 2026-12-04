@@ -172,7 +172,11 @@ bool VideoDisplay::InitContext() {
 		return SetCurrent(*glContext);
 
 	auto context = agi::make_unique<wxGLContext>(this);
-	if (!context->IsOK() || !SetCurrent(*context))
+#if wxCHECK_VERSION(3, 1, 0)
+	if (!context->IsOK())
+		return false;
+#endif
+	if (!SetCurrent(*context))
 		return false;
 	glContext = std::move(context);
 #ifdef __WXMSW__
