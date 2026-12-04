@@ -1,4 +1,4 @@
-#define ARCH 64
+﻿#define ARCH 64
 
 #include "fragment_setupbase.iss"
 #include "fragment_strings.iss"
@@ -9,6 +9,8 @@ DefaultDirName={commonpf}\Aegisub
 PrivilegesRequired=poweruser
 ArchitecturesInstallIn64BitMode=x64
 ArchitecturesAllowed=x64
+; The PATH may change (addtopath task)
+ChangesEnvironment=yes
 
 #include "fragment_mainprogram.iss"
 #include "fragment_associations.iss"
@@ -22,6 +24,7 @@ ArchitecturesAllowed=x64
 #include "fragment_shell_code.iss"
 #include "fragment_migrate_code.iss"
 #include "fragment_beautify_code.iss"
+#include "fragment_path_code.iss"
 
 procedure InitializeWizard;
 begin
@@ -31,6 +34,12 @@ end;
 function InitializeSetup: Boolean;
 begin
   Result := InitializeSetupMigration;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usPostUninstall then
+    RemoveFolderFromPath(ExpandConstant('{app}'));
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

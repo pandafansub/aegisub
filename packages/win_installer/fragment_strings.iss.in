@@ -3,6 +3,8 @@ _InstallRuntime=Installing runtime libraries...
 _StartMenuIcon=Create a start menu icon
 _CheckForUpdates=Automatically check for new versions of Aegisub
 _UpdatesGroup=Update Checker:
+_AddToPath=Add aegisub-cli to the PATH, to run it from a terminal
+_CommandLineGroup=Command line:
 
 ; Replacement for License page, no need to bother the user with legal mumbo-jumbo
 [Messages]
