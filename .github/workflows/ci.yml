@@ -57,12 +57,6 @@ jobs:
           #  msvc: false
           #}
           - {
-            name: Ubuntu Debug,
-            os: ubuntu-latest,
-            buildtype: debugoptimized,
-            args: ''
-          }
-          - {
             name: Ubuntu Release,
             os: ubuntu-latest,
             buildtype: release,
