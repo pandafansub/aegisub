@@ -9,7 +9,7 @@ local process = require "aegisub.process"
 script_name = "Pykara Templater"
 script_description = "Apply Pykara templates with the installed Python CLI"
 script_author = "Pykara"
-script_version = "0.4"
+script_version = "0.5"
 
 local DIALOG_WIDTH = 60
 local TEXTBOX_HEIGHT = 10
@@ -17,7 +17,9 @@ local FX_EFFECT = "fx"
 local SOURCE_EFFECTS = {
     karaoke = true,
 }
-local PYKARA_MODULE = "pykara.interfaces.cli.main"
+-- Runs the CLI's main function. "python -m pykara.interfaces.cli.main" works
+-- too, but makes Python warn (RuntimeWarning) as the package imports main.
+local PYKARA_RUN = "import sys; sys.argv[0] = 'pykara'; from pykara.interfaces.cli import main; sys.exit(main())"
 
 local function is_absolute_path(path)
     return path:match("^/") or path:match("^%a:[/\\]") or path:match("^\\\\")
@@ -105,7 +107,7 @@ local function run_pykara(input_path, output_path, extra_args)
 
     local python = process.python_path()
     if python then
-        local res, err = process.python(command("-m", PYKARA_MODULE, input_path, output_path))
+        local res, err = process.python(command("-c", PYKARA_RUN, input_path, output_path))
         if not res or res.cancelled or not missing_module(res.stderr) then
             return res, err
         end
