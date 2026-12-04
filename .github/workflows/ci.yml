@@ -58,7 +58,8 @@ jobs:
             name: Ubuntu Release,
             os: ubuntu-latest,
             buildtype: release,
-            args: ''
+            deb: true,
+            args: --prefix=/usr
           }
           - name: Ubuntu AppImage
             os: ubuntu-22.04
@@ -190,6 +191,51 @@ jobs:
         with:
           name: ${{ matrix.config.name }} - installer
           path: build/Aegisub-*.dmg
+          if-no-files-found: error
+
+      # Linux artifacts (.deb, for the Ubuntu release it was built on)
+      - name: Generate .deb
+        if: matrix.config.deb
+        run: |
+          meson install -C build --destdir=../deb/root
+          strip deb/root/usr/bin/aegisub
+
+          . /etc/os-release
+          base=$(git describe --tags --abbrev=0 2> /dev/null | sed 's/^v//')
+          base=${base:-3.2.2}
+          revision=$(awk '/BUILD_GIT_VERSION_NUMBER/ {print $3}' build/git_version.h)
+          version="${base}+${revision}~ubuntu${VERSION_ID}"
+
+          # dpkg-shlibdeps reads the package names from debian/control
+          cd deb
+          mkdir debian
+          printf 'Source: aegisub\n\nPackage: aegisub\nArchitecture: amd64\n' > debian/control
+          depends=$(dpkg-shlibdeps -O --ignore-missing-info root/usr/bin/aegisub | sed 's/^shlibs:Depends=//')
+
+          mkdir root/DEBIAN
+          cat > root/DEBIAN/control << EOF
+          Package: aegisub
+          Version: ${version}
+          Architecture: amd64
+          Maintainer: Panda Fansub <contato@pandafansub.com>
+          Depends: ${depends}
+          Section: video
+          Priority: optional
+          Homepage: https://github.com/${{ github.repository }}
+          Description: Subtitle editor
+           Aegisub is a tool for creating and modifying subtitles, with
+           timing against audio and typesetting against video.
+          EOF
+
+          dpkg-deb --root-owner-group --build root "aegisub_${version}_amd64.deb"
+          dpkg-deb --info aegisub_*.deb
+
+      - name: Upload artifacts - Linux .deb
+        uses: actions/upload-artifact@v4
+        if: matrix.config.deb
+        with:
+          name: ${{ matrix.config.name }} - deb
+          path: deb/*.deb
           if-no-files-found: error
 
       # Linux artifacts (AppImage)
