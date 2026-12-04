@@ -234,10 +234,13 @@ void DialogSelection::Process(wxCommandEvent& event) {
 			break;
 	}
 
-	if (count == 0)
+	// Nothing matched: keep the selection and the dialog so the search can be adjusted
+	if (count == 0) {
 		wxMessageBox(message, _("Selection"), wxOK | wxCENTER, this);
-	else
-		con->frame->StatusTimeout(message);
+		return;
+	}
+
+	con->frame->StatusTimeout(message);
 
 	AssDialogue *new_active = con->selectionController->GetActiveLine();
 	if (new_sel.size() && !new_sel.count(new_active))
