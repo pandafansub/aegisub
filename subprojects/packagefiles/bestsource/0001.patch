@@ -1,5 +1,5 @@
 diff --git a/meson.build b/meson.build
-index 6017b15..eec9249 100644
+index 6017b15..e15b50e 100644
 --- a/meson.build
 +++ b/meson.build
 @@ -2,10 +2,7 @@ project('BestSource', 'cpp',
@@ -14,3 +14,70 @@ index 6017b15..eec9249 100644
  )
  
  api_sources = files(
+@@ -29,38 +26,15 @@ plugin_sources = files(
+     'src/vapoursynth.cpp',
+ )
+ 
++# libp2p comes from its own wrap rather than a submodule
+ libs = []
+-p2p_args = []
+-
+-if host_machine.cpu_family().startswith('x86')
+-    p2p_args += ['-DP2P_SIMD']
+-endif
+-
+-libs += static_library('p2p_main',
+-    files(
+-        'libp2p/p2p_api.cpp',
+-        'libp2p/v210.cpp',
+-        'libp2p/simd/cpuinfo_x86.cpp',
+-        'libp2p/simd/p2p_simd.cpp',
+-    ),
+-    cpp_args: p2p_args,
+-    gnu_symbol_visibility: 'hidden',
+-)
+-
+-if host_machine.cpu_family().startswith('x86')
+-    p2p_args += ['-msse4.1']
+-
+-    libs += static_library('p2p_sse41', files('libp2p/simd/p2p_sse41.cpp'),
+-        cpp_args: p2p_args,
+-        gnu_symbol_visibility: 'hidden',
+-    )
+-endif
+ 
+ deps = [
+     dependency('libavcodec', version: '>=60.31.0'),
+     dependency('libavformat', version: '>=60.16.0'),
+     dependency('libavutil', version: '>=58.29.0'),
+     dependency('libxxhash'),
++    dependency('libp2p', fallback: ['libp2p', 'libp2p_dep']),
+ ]
+ 
+ link_args = []
+diff --git a/src/audiosource.cpp b/src/audiosource.cpp
+index 13ed1dc..de40d42 100644
+--- a/src/audiosource.cpp
++++ b/src/audiosource.cpp
+@@ -26,7 +26,7 @@
+ #include <cassert>
+ #include <iterator>
+ 
+-#include "../libp2p/p2p_api.h"
++#include "p2p_api.h"
+ 
+ #include <xxhash.h>
+ 
+diff --git a/src/videosource.cpp b/src/videosource.cpp
+index f119496..1cd12b7 100644
+--- a/src/videosource.cpp
++++ b/src/videosource.cpp
+@@ -26,7 +26,7 @@
+ #include <iterator>
+ #include <charconv>
+ 
+-#include "../libp2p/p2p_api.h"
++#include "p2p_api.h"
+ 
+ #include <xxhash.h>
+ 
