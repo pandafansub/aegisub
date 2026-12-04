@@ -1,5 +1,6 @@
 ﻿[Components]
 Name: "main"; Description: "Main Files"; Types: full compact custom; Flags: fixed
+Name: "cli"; Description: "Command line tool (aegisub-cli)"; Types: full
 Name: "vapoursynth"; Description: "Bundled VapourSynth Plugins"; Types: full
 Name: "python"; Description: "Python (for the AI tools and automation scripts)"; Types: full
 Name: "macros"; Description: "Automation Scripts"; Types: full
@@ -18,12 +19,12 @@ Name: "translations"; Description: "Aegisub Translations"; Types: full
 [Tasks]
 Name: "startmenuicon"; Description: "{cm:StartMenuIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 Name: "checkforupdates"; Description: "{cm:CheckForUpdates}"; GroupDescription: "{cm:UpdatesGroup}"
-Name: "addtopath"; Description: "{cm:AddToPath}"; GroupDescription: "{cm:CommandLineGroup}"; Flags: unchecked
+Name: "addtopath"; Description: "{cm:AddToPath}"; GroupDescription: "{cm:CommandLineGroup}"; Components: cli; Flags: unchecked
 
 [Files]
 ; main
 DestDir: {app}; Source: "{#BUILD_ROOT}\aegisub.exe"; Flags: ignoreversion; Components: main
-DestDir: {app}; Source: "{#BUILD_ROOT}\aegisub-cli.exe"; Flags: ignoreversion; Components: main
+DestDir: {app}; Source: "{#BUILD_ROOT}\aegisub-cli.exe"; Flags: ignoreversion; Components: cli
 DestDir: {app}; Source: "{#INSTALLER_DIR}\license.txt"; Flags: ignoreversion; Components: main
 
 [Icons]
