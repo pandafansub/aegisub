@@ -84,6 +84,11 @@ endif
 
 cxx = meson.get_compiler('cpp')
 cc = meson.get_compiler('c')
+
+# Boost 1.83 (GIL) uses `::template apply(` without template args, which
+# clang >= 19 rejects by default.
+add_project_arguments(cxx.get_supported_arguments('-Wno-missing-template-arg-list-after-template-kw'), language: 'cpp')
+
 deps += cc.find_library('m', required: false)
 deps += cc.find_library('dl', required: false)
 
