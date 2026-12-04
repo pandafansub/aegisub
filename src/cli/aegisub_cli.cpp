@@ -28,9 +28,15 @@
 #include "project.h"
 #include "selection_controller.h"
 #include "subs_controller.h"
+#include "ai.h"
+#include "backup.h"
+#include "font_file_lister.h"
+#include "resolution_resampler.h"
+#include "async_video_provider.h"
 #include "subtitles_provider_libass.h"
 #include "version.h"
 
+#include <libaegisub/audio/provider.h>
 #include <libaegisub/dispatch.h>
 #include <libaegisub/format.h>
 #include <libaegisub/fs.h>
@@ -49,16 +55,30 @@
 #include <iostream>
 #include <locale>
 #include <set>
+#include <libaegisub/split.h>
+
+#include <map>
+#include <tuple>
 #include <wx/app.h>
+#include <wx/datetime.h>
+#include <wx/wfstream.h>
+#include <wx/zipstrm.h>
 
 namespace {
 const char *USAGE = R"(Usage: aegisub-cli <command> [options]
 
 Commands:
-  macros  <subtitles>              List the macros that can run on a file
-  run     <subtitles> <macro>      Run a macro and save the result
-  convert <input> <output>         Convert between subtitle formats
+  macros   <subtitles>             List the macros that can run on a file
+  run      <subtitles> <macro>     Run a macro and save the result
+  convert  <input> <output>        Convert between subtitle formats
                                    (the format follows the file extension)
+  resample <subtitles> <WxH>       Change the script resolution, scaling
+                                   positions, sizes and margins
+  fonts    <subtitles>             Find the fonts a file uses; with --zip or
+                                   --folder, copy them
+  vocals   <audio or video>        Separate the vocals (Audio > Extract Vocals)
+  backup                           Back up settings, scripts and other data
+  restore  <backup.zip>            Restore a backup (close Aegisub first)
 
 Options for run:
   -o, --output FILE     Where to save the result
@@ -71,6 +91,31 @@ Options for run:
       --file PATH       Answer a script's request for a file; repeatable,
                         used in order
       --script FILE     Load another automation script; repeatable
+
+Options for resample:
+  -o, --output FILE / --in-place
+      --from WxH        Resolution to resample from (default: the script's)
+      --ar MODE         When the aspect ratio changes: stretch (default),
+                        add-borders or remove-borders
+      --matrix NAME     New YCbCr Matrix, such as TV.709 (default: the
+                        script's, or the video's with --video)
+      --video FILE      Use the video's resolution and matrix
+
+Options for fonts:
+      --zip FILE        Copy the fonts into a zip file
+      --folder DIR      Copy the fonts into a folder
+
+Options for vocals:
+  -o, --output FILE     Where to save (default: <input>.vocals.flac)
+      --overwrite       Replace the output if it exists
+
+Options for backup and restore:
+  -o, --output FILE     Backup file (default: aegisub-backup-<date>.zip)
+      --list            List what can be backed up (or what the backup has)
+      --only IDS        Only these items, such as config,hotkeys,catalogs
+      --all             Every item (default: the ones Aegisub selects)
+      --no-overwrite    restore: keep existing files
+      --no-copy         restore: do not save a copy of the current data
 
 Options for run and macros:
       --video FILE      Open a video (frame rate, keyframes and frames for
@@ -112,6 +157,14 @@ struct Args {
 	std::vector<std::string> scripts;
 	std::string video, timecodes, keyframes;
 	std::string encoding;
+	std::string from, ar, matrix;
+	std::string zip, folder;
+	bool overwrite = false;
+	bool list = false;
+	std::string only;
+	bool all = false;
+	bool no_overwrite = false;
+	bool no_copy = false;
 	headless::Verbosity verbosity = headless::Verbosity::Normal;
 	bool help = false;
 	bool version = false;
@@ -170,6 +223,17 @@ Args Parse(std::vector<std::string> const& argv) {
 		else if (arg == "--keyframes") args.keyframes = next();
 		else if (arg == "--encoding") args.encoding = next();
 		else if (arg == "--fps") answers.fps = next();
+		else if (arg == "--from") args.from = next();
+		else if (arg == "--ar") args.ar = next();
+		else if (arg == "--matrix") args.matrix = next();
+		else if (arg == "--zip") args.zip = next();
+		else if (arg == "--folder") args.folder = next();
+		else if (arg == "--overwrite") args.overwrite = true;
+		else if (arg == "--list") args.list = true;
+		else if (arg == "--only") args.only = next();
+		else if (arg == "--all") args.all = true;
+		else if (arg == "--no-overwrite") args.no_overwrite = true;
+		else if (arg == "--no-copy") args.no_copy = true;
 		else if (arg.size() > 1 && arg[0] == '-')
 			throw UsageError{"unknown option " + arg};
 		else if (args.command.empty())
@@ -468,6 +532,344 @@ int Convert(Args const& args) {
 	return EXIT_OK;
 }
 
+/// "1920x1080" -> 1920, 1080
+std::pair<int, int> ParseResolution(std::string const& text, const char *what) {
+	auto x = text.find_first_of("xX");
+	try {
+		if (x != std::string::npos) {
+			int w = std::stoi(text.substr(0, x)), h = std::stoi(text.substr(x + 1));
+			if (w > 0 && h > 0)
+				return {w, h};
+		}
+	}
+	catch (std::exception const&) { }
+	throw UsageError{std::string(what) + " must be WIDTHxHEIGHT, such as 1920x1080"};
+}
+
+agi::fs::path OutputFor(Args const& args, std::string const& input) {
+	if (args.output.empty() == !args.in_place)
+		throw UsageError{args.command + " needs either -o FILE or --in-place"};
+	return args.in_place ? Absolute(input) : Absolute(args.output);
+}
+
+int Resample(Args const& args) {
+	if (args.positional.size() != 1 + args.video.empty())
+		throw UsageError{"resample needs a subtitle file and the new resolution (or --video)"};
+	auto output = OutputFor(args, args.positional[0]);
+
+	auto c = OpenProject(args, args.positional[0]);
+	if (!c) return EXIT_FAILED;
+
+	ResampleSettings settings{};
+	c->ass->GetResolution(settings.source_x, settings.source_y);
+	if (!args.from.empty())
+		std::tie(settings.source_x, settings.source_y) = ParseResolution(args.from, "--from");
+	settings.source_matrix = MatrixFromString(c->ass->GetScriptInfo("YCbCr Matrix"));
+	settings.dest_matrix = settings.source_matrix;
+
+	if (auto provider = c->project->VideoProvider()) {
+		settings.dest_x = provider->GetWidth();
+		settings.dest_y = provider->GetHeight();
+		settings.dest_matrix = MatrixFromString(provider->GetRealColorSpace());
+	}
+	if (args.positional.size() == 2)
+		std::tie(settings.dest_x, settings.dest_y) = ParseResolution(args.positional[1], "the resolution");
+	if (!args.matrix.empty()) {
+		auto names = MatrixNames();
+		if (std::find(names.begin(), names.end(), args.matrix) == names.end()) {
+			std::string list;
+			for (auto const& name : names) list += " " + name;
+			throw UsageError{"unknown matrix '" + args.matrix + "'; one of:" + list};
+		}
+		settings.dest_matrix = MatrixFromString(args.matrix);
+	}
+
+	auto ar = Lower(args.ar);
+	if (ar.empty() || ar == "stretch") settings.ar_mode = ResampleARMode::Stretch;
+	else if (ar == "add-borders") settings.ar_mode = ResampleARMode::AddBorder;
+	else if (ar == "remove-borders") settings.ar_mode = ResampleARMode::RemoveBorder;
+	else throw UsageError{"--ar must be stretch, add-borders or remove-borders"};
+
+	headless::Debug(agi::format("Resampling from %dx%d to %dx%d", settings.source_x, settings.source_y, settings.dest_x, settings.dest_y));
+	ResampleResolution(c->ass.get(), settings);
+	c->ass->Commit("resample", AssFile::COMMIT_SCRIPTINFO | AssFile::COMMIT_DIAG_FULL);
+
+	c->subsController->Save(output);
+	headless::Info("Saved " + output.string());
+	return EXIT_OK;
+}
+
+int Fonts(Args const& args) {
+	if (args.positional.size() != 1)
+		throw UsageError{"fonts needs a subtitle file"};
+	if (!args.zip.empty() && !args.folder.empty())
+		throw UsageError{"give either --zip or --folder"};
+
+	auto c = OpenProject(args, args.positional[0]);
+	if (!c) return EXIT_FAILED;
+
+	// The collector reports in pieces; print whole lines. Problems always,
+	// the rest when verbose.
+	bool problems = false;
+	std::string pending;
+	int pending_level = 0;
+	auto report = [&](wxString text, int level) {
+		if (level == 2) problems = true;
+		pending += from_wx(text);
+		pending_level = std::max(pending_level, level);
+		size_t newline;
+		while ((newline = pending.find('\n')) != std::string::npos) {
+			auto line = pending.substr(0, newline);
+			pending.erase(0, newline + 1);
+			if (!line.empty()) {
+				if (pending_level >= 2) headless::Info(line);
+				else headless::Debug(line);
+			}
+			pending_level = pending.empty() ? 0 : level;
+		}
+	};
+
+	std::vector<agi::fs::path> paths;
+	try {
+		paths = FontCollector(report).GetFontPaths(c->ass.get());
+	}
+	catch (agi::EnvironmentError const& e) {
+		headless::Error("could not list the fonts: " + e.GetMessage());
+		return EXIT_FAILED;
+	}
+
+	if (args.zip.empty() && args.folder.empty()) {
+		for (auto const& path : paths)
+			std::cout << path.string() << "\n";
+	}
+	else if (!args.folder.empty()) {
+		auto folder = Absolute(args.folder);
+		agi::fs::CreateDirectory(folder);
+		for (auto const& path : paths) {
+			auto dest = folder / path.filename();
+			if (agi::fs::FileExists(dest)) {
+				headless::Debug(path.filename().string() + " is already in the folder");
+				continue;
+			}
+			agi::fs::Copy(path, dest);
+		}
+		headless::Info(agi::format("Copied %d fonts to %s", (int)paths.size(), folder.string()));
+	}
+	else {
+		auto zip = Absolute(args.zip);
+		agi::fs::CreateDirectory(zip.parent_path());
+		wxFFileOutputStream out(zip.wstring());
+		wxZipOutputStream stream(out, -1, wxConvUTF8);
+		std::set<std::string> names;
+		for (auto const& path : paths) {
+			// Fonts from different folders may have the same file name
+			if (!names.insert(path.filename().string()).second) continue;
+			wxFFileInputStream in(path.wstring());
+			if (!in.IsOk()) {
+				headless::Error("could not read " + path.string());
+				continue;
+			}
+			stream.PutNextEntry(path.filename().wstring());
+			stream.Write(in);
+		}
+		if (!stream.Close() || !out.Close()) {
+			headless::Error("could not write " + zip.string());
+			return EXIT_FAILED;
+		}
+		headless::Info(agi::format("Saved %d fonts to %s", (int)names.size(), zip.string()));
+	}
+
+	// Missing fonts or glyphs make it a failure, for use in checks
+	return problems ? EXIT_FAILED : EXIT_OK;
+}
+
+int Vocals(Args const& args) {
+	if (args.positional.size() != 1)
+		throw UsageError{"vocals needs an audio or video file"};
+	auto input = Absolute(args.positional[0]);
+	if (!agi::fs::FileExists(input))
+		throw UsageError{"file not found: " + args.positional[0]};
+	auto output = args.output.empty()
+		? input.parent_path() / agi::fs::path(input.stem().string() + ".vocals.flac")
+		: Absolute(args.output);
+	if (agi::fs::FileExists(output) && !args.overwrite) {
+		headless::Error(output.string() + " already exists; use --overwrite to replace it");
+		return EXIT_FAILED;
+	}
+
+	ContextPtr c(new agi::Context);
+	headless::Debug("Loading audio from " + input.string() + "...");
+	c->project->LoadAudio(input);
+	headless::PumpMain();
+	auto audio = c->project->AudioProvider();
+	if (!audio) return EXIT_FAILED;
+
+	bool done = false;
+	headless::Run("Extract Vocals", [&](agi::ProgressSink *ps) {
+		done = ai::ExtractVocals(*audio, output, ps);
+	});
+	if (!done || headless::Failed()) {
+		headless::Error("the vocals could not be extracted");
+		return EXIT_FAILED;
+	}
+	headless::Info("Saved " + output.string());
+	return EXIT_OK;
+}
+
+/// Items from --only/--all, or the ones Aegisub selects by default
+std::vector<backup::Item const *> ChosenItems(Args const& args, std::vector<std::string> const& available) {
+	std::vector<backup::Item const *> items;
+	if (!args.only.empty()) {
+		for (auto const& id : agi::Split(args.only, ',')) {
+			auto name = agi::str(id);
+			if (name.empty()) continue;
+			auto it = std::find_if(backup::Items().begin(), backup::Items().end(),
+				[&](backup::Item const& item) { return item.id == name; });
+			if (it == backup::Items().end() || std::find(available.begin(), available.end(), name) == available.end()) {
+				std::string list;
+				for (auto const& a : available) list += " " + a;
+				throw UsageError{"unknown or unavailable item '" + name + "'; one of:" + list};
+			}
+			items.push_back(&*it);
+		}
+		return items;
+	}
+	for (auto const& item : backup::Items()) {
+		if (std::find(available.begin(), available.end(), item.id) == available.end()) continue;
+		if (args.all || item.default_selected)
+			items.push_back(&item);
+	}
+	return items;
+}
+
+std::string SizeText(size_t files, uintmax_t bytes) {
+	auto count = files == 1 ? std::string("1 file") : std::to_string(files) + " files";
+	if (bytes >= 1024 * 1024)
+		return agi::format("%s, %.1f MB", count, bytes / (1024.0 * 1024));
+	return agi::format("%s, %.1f KB", count, bytes / 1024.0);
+}
+
+std::string Pad(std::string text, size_t width) {
+	if (text.size() < width)
+		text.resize(width, ' ');
+	return text;
+}
+
+int Backup(Args const& args) {
+	if (!args.positional.empty())
+		throw UsageError{"backup takes no files; give the backup with -o"};
+
+	std::vector<std::string> available;
+	std::map<std::string, backup::ItemSize> sizes;
+	for (auto const& item : backup::Items()) {
+		auto size = backup::SizeOf(item);
+		sizes[item.id] = size;
+		if (size.files)
+			available.push_back(item.id);
+	}
+
+	if (args.list) {
+		for (auto const& item : backup::Items()) {
+			auto const& size = sizes[item.id];
+			std::cout << agi::format("%s %s (%s)%s\n", Pad(item.id, 18), from_wx(item.Name()),
+				size.files ? SizeText(size.files, size.bytes) : std::string("empty"),
+				item.default_selected ? "" : ", not by default");
+		}
+		return EXIT_OK;
+	}
+
+	auto items = ChosenItems(args, available);
+	if (items.empty()) {
+		headless::Error("nothing to back up");
+		return EXIT_FAILED;
+	}
+
+	auto output = args.output.empty()
+		? Absolute(from_wx(wxDateTime::Now().Format("aegisub-backup-%Y-%m-%d.zip")))
+		: Absolute(args.output);
+	if (agi::fs::FileExists(output) && !args.overwrite) {
+		headless::Error(output.string() + " already exists; use --overwrite to replace it");
+		return EXIT_FAILED;
+	}
+
+	std::string names;
+	for (auto item : items) names += (names.empty() ? "" : ", ") + item->id;
+	headless::Debug("Backing up " + names);
+	backup::Create(output, items, [](size_t done, size_t total) {
+		if (total && done % 50 == 0)
+			headless::Debug(agi::format("%d/%d files", (int)done, (int)total));
+		return true;
+	});
+	headless::Info("Saved " + output.string());
+	return EXIT_OK;
+}
+
+int Restore(Args const& args) {
+	if (args.positional.size() != 1)
+		throw UsageError{"restore needs a backup file"};
+	auto zip = Absolute(args.positional[0]);
+	if (!agi::fs::FileExists(zip))
+		throw UsageError{"file not found: " + args.positional[0]};
+
+	// Checked before anything is changed
+	auto info = backup::Inspect(zip);
+	std::vector<std::string> available;
+	for (auto const& item : info.items) {
+		if (item.writable)
+			available.push_back(item.item->id);
+	}
+
+	if (args.list) {
+		std::cout << agi::format("Created %s by Aegisub %s on %s\n", info.created, info.version, info.platform);
+		for (auto const& item : info.items) {
+			std::cout << agi::format("%s %s (%s)%s\n", Pad(item.item->id, 18), from_wx(item.item->Name()),
+				SizeText(item.files, item.bytes),
+				!item.writable ? ", cannot be written here" : item.fallback ? ", goes to the user folder" : "");
+		}
+		return EXIT_OK;
+	}
+
+	if (!info.same_platform)
+		headless::Info("warning: the backup was made on " + info.platform + "; folder paths in the preferences may not exist here");
+
+	// Everything in the backup that can be restored, unless --only
+	Args chosen = args;
+	chosen.all = true;
+	std::vector<std::string> ids;
+	for (auto item : ChosenItems(chosen, available))
+		ids.push_back(item->id);
+	if (ids.empty()) {
+		headless::Error("nothing in the backup can be restored here");
+		return EXIT_FAILED;
+	}
+
+	if (!args.no_copy) {
+		std::vector<backup::Item const *> current;
+		for (auto const& item : backup::Items()) {
+			if (std::find(ids.begin(), ids.end(), item.id) != ids.end())
+				current.push_back(&item);
+		}
+		auto copy = config::path->Decode("?user/backups") /
+			agi::fs::path(from_wx(wxDateTime::Now().Format("before-restore-%Y-%m-%d-%H%M%S.zip")));
+		backup::Create(copy, current);
+		headless::Info("Saved a copy of the current data to " + copy.string());
+	}
+
+	backup::Restore(zip, info, ids, !args.no_overwrite);
+	// Aegisub applies these when it exits; here that is now
+	backup::ApplyPending(config::path->Decode("?user"));
+	headless::Info("Restored " + zip.string());
+
+	bool settings = false;
+	for (auto const& id : ids) {
+		for (auto const& item : backup::Items())
+			settings = settings || (item.id == id && item.needs_restart);
+	}
+	if (settings)
+		headless::Info("If Aegisub was open, restore again after closing it: it writes its preferences, hotkeys, menus and histories when it closes.");
+	return EXIT_OK;
+}
+
 int Run(Args const& args) {
 	if (args.version) {
 		std::cout << "aegisub-cli " << GetAegisubLongVersionString() << "\n";
@@ -477,17 +879,22 @@ int Run(Args const& args) {
 		std::cout << USAGE;
 		return args.help ? EXIT_OK : EXIT_USAGE;
 	}
-	if (args.command != "macros" && args.command != "run" && args.command != "convert")
+	static const std::map<std::string, int (*)(Args const&)> commands = {
+		{"macros", ListMacros},
+		{"run", RunMacro},
+		{"convert", Convert},
+		{"resample", Resample},
+		{"fonts", Fonts},
+		{"vocals", Vocals},
+		{"backup", Backup},
+		{"restore", Restore},
+	};
+	auto command = commands.find(args.command);
+	if (command == commands.end())
 		throw UsageError{"unknown command '" + args.command + "'"};
 
 	Initialize();
-	int result;
-	if (args.command == "macros")
-		result = ListMacros(args);
-	else if (args.command == "run")
-		result = RunMacro(args);
-	else
-		result = Convert(args);
+	int result = command->second(args);
 	Shutdown();
 	return headless::Failed() && result == EXIT_OK ? EXIT_FAILED : result;
 }
@@ -522,6 +929,19 @@ bool StartWx(int& argc, char **argv) {
 }
 
 int main(int argc, char **argv) {
+	// Answered before starting wxWidgets, which may start the GUI toolkit
+	if (argc == 2) {
+		std::string arg = argv[1];
+		if (arg == "--version") {
+			std::cout << "aegisub-cli " << GetAegisubLongVersionString() << "\n";
+			return EXIT_OK;
+		}
+		if (arg == "--help" || arg == "-h") {
+			std::cout << USAGE;
+			return EXIT_OK;
+		}
+	}
+
 	if (!StartWx(argc, argv)) {
 		std::fprintf(stderr, "error: could not initialize wxWidgets\n");
 		return EXIT_FAILED;

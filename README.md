@@ -73,13 +73,18 @@ The AI tools run in Python.
 settings, scripts and Python environment.
 
 ```sh
-aegisub-cli macros legenda.ass                       # list the macros
-aegisub-cli run legenda.ass "Apply karaoke template" -o saida.ass
-aegisub-cli run legenda.ass "Meu script/Macro" --lines 1-5 --set campo=valor --button OK --in-place
-aegisub-cli convert legenda.ass legenda.srt          # format from the extension
+aegisub-cli macros subs.ass                           # list the macros
+aegisub-cli run subs.ass "Apply karaoke template" -o out.ass
+aegisub-cli run subs.ass "My Script/Macro" --lines 1-5 --set field=value --button OK --in-place
+aegisub-cli convert subs.ass subs.srt                 # format from the extension
+aegisub-cli resample subs.ass 1920x1080 -o out.ass
+aegisub-cli fonts subs.ass --zip fonts.zip
+aegisub-cli vocals episode.mkv                        # episode.vocals.flac
+aegisub-cli backup -o settings.zip / aegisub-cli restore settings.zip
 ```
 
-See `aegisub-cli --help` for the options (video, selected lines, answers to script dialogs).
+See `aegisub-cli --help` for the options. On Windows, `aegisub-cli.exe` is installed next to
+`aegisub.exe` and is in the portable zip.
 
 ## Building on Windows
 
