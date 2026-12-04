@@ -466,8 +466,11 @@ aegisub_core = static_library('aegisub_core', aegisub_src, version_h, acconf, re
                               c_pch: aegisub_c_pch,
                               dependencies: deps)
 
+# The entry points use the precompiled header too: on Windows it decides how
+# the system headers are included (WIN32_LEAN_AND_MEAN before windows.h)
 aegisub = executable('aegisub', 'src/gui_main.cpp', aegisub_res,
                      link_whole: aegisub_core,
+                     cpp_pch: aegisub_cpp_pch,
                      link_args: link_args,
                      link_depends: link_depends,
                      include_directories: aegisub_inc,
@@ -479,6 +482,7 @@ aegisub = executable('aegisub', 'src/gui_main.cpp', aegisub_res,
 # Only the headers of the generated resources: their code is in aegisub_core
 aegisub_cli = executable('aegisub-cli', 'src/cli/aegisub_cli.cpp', version_h, acconf, resrc[0][1], resrc[1][1], aegisub_res,
                          link_whole: aegisub_core,
+                         cpp_pch: aegisub_cpp_pch,
                          link_args: link_args,
                          link_depends: link_depends,
                          include_directories: aegisub_inc,
