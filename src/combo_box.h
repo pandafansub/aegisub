@@ -52,6 +52,9 @@ public:
 	/// The selected item, as with wxComboBox (wxTextEntry has one for the
 	/// selected text)
 	wxString GetStringSelection() const { return wxItemContainerImmutable::GetStringSelection(); }
+
+	/// As with wxComboBox (wxWidgets 3.0 does not have it for this control)
+	bool IsListEmpty() const { return GetCount() == 0; }
 };
 #else
 #include <wx/combobox.h>
