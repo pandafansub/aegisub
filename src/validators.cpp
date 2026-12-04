@@ -185,11 +185,9 @@ void EnumBinderBase::Set(int value) {
 		throw agi::InternalError("Control type not supported by EnumBinder");
 }
 
+// Text controls and combo boxes, including the owner-drawn ones
 bool StringBinder::TransferFromWindow() {
-	wxWindow *window = GetWindow();
-	if (wxTextCtrl *ctrl = dynamic_cast<wxTextCtrl*>(window))
-		*value = from_wx(ctrl->GetValue());
-	else if (wxComboBox *ctrl = dynamic_cast<wxComboBox*>(window))
+	if (wxTextEntry *ctrl = dynamic_cast<wxTextEntry*>(GetWindow()))
 		*value = from_wx(ctrl->GetValue());
 	else
 		throw agi::InternalError("Unsupported control type");
@@ -197,10 +195,7 @@ bool StringBinder::TransferFromWindow() {
 }
 
 bool StringBinder::TransferToWindow() {
-	wxWindow *window = GetWindow();
-	if (wxTextCtrl *ctrl = dynamic_cast<wxTextCtrl*>(window))
-		ctrl->SetValue(to_wx(*value));
-	else if (wxComboBox *ctrl = dynamic_cast<wxComboBox*>(window))
+	if (wxTextEntry *ctrl = dynamic_cast<wxTextEntry*>(GetWindow()))
 		ctrl->SetValue(to_wx(*value));
 	else
 		throw agi::InternalError("Unsupported control type");

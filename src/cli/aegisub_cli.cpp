@@ -61,6 +61,7 @@
 #include <tuple>
 #include <wx/app.h>
 #include <wx/datetime.h>
+#include <wx/log.h>
 #include <wx/wfstream.h>
 #include <wx/zipstrm.h>
 
@@ -899,23 +900,24 @@ int Run(Args const& args) {
 	return headless::Failed() && result == EXIT_OK ? EXIT_FAILED : result;
 }
 
-/// The GUI toolkit is started, without showing anything, when it can be: some
-/// things such as measuring text need it outside Windows
+#ifdef __WXMAC__
+/// On macOS the GUI toolkit is started, without showing anything, as
+/// text_extents needs it there
 class CliGuiApp final : public wxApp {
 	bool OnInit() override { return true; }
 };
+#endif
 
 class CliConsoleApp final : public wxAppConsole {
 	bool OnInit() override { return true; }
 };
 
 bool StartWx(int& argc, char **argv) {
-#if defined(__WXGTK__)
-	bool try_gui = std::getenv("DISPLAY") || std::getenv("WAYLAND_DISPLAY");
-#else
-	bool try_gui = true;
-#endif
-	if (try_gui) {
+#ifdef __WXMAC__
+	// Only macOS measures text (text_extents) with the GUI toolkit
+	{
+		// A failure is not worth a message: the console app is the fallback
+		wxLogNull no_log;
 		wxApp::SetInstance(new CliGuiApp);
 		if (wxEntryStart(argc, argv)) {
 			headless::SetGui(true);
@@ -923,6 +925,7 @@ bool StartWx(int& argc, char **argv) {
 		}
 		wxEntryCleanup();
 	}
+#endif
 	wxApp::SetInstance(new CliConsoleApp);
 	return wxEntryStart(argc, argv);
 }
@@ -952,10 +955,21 @@ int main(int argc, char **argv) {
 	wxTheApp->SetAppName("aegisub");
 #endif
 
-	// The arguments as UTF-8, whatever the system encoding
+	// Messages logged with wxLog go to stderr, not to message boxes (the GUI
+	// toolkit may have been started)
+	delete wxLog::SetActiveTarget(new wxLogStderr);
+
+	// The arguments as UTF-8: Windows gives them to wxWidgets as UTF-16;
+	// elsewhere they already are, and converting them with the C locale
+	// would garble them
 	std::vector<std::string> argv_utf8;
-	for (int i = 1; i < wxTheApp->argc; ++i)
+	for (int i = 1; i < argc; ++i) {
+#ifdef _WIN32
 		argv_utf8.push_back(from_wx(wxString(wxTheApp->argv[i])));
+#else
+		argv_utf8.push_back(argv[i]);
+#endif
+	}
 
 	int result;
 	try {
