@@ -36,8 +36,7 @@ feature_12 includes is still here; see that release's notes for those features.
   `<name>.vocals.flac` next to the video and loaded.
   - Default: lightweight MDX-Net (ONNX) models, on the GPU through DirectML.
   - Optional: Roformer models through PyTorch (a ~3 GB download).
-- **Audio > Speech to Text** (also in the grid's context menu) transcribes the selected lines in
-  one undoable change.
+- **Audio > Speech to Text** (also in the grid's context menu) transcribes the selected lines.
   - You choose the spoken language each time, or *Automatic*.
   - It uses the loaded audio, so it can run on the extracted vocals.
   - **Whisper** (default): local and free, on an NVIDIA GPU (CUDA) or the CPU.
@@ -61,11 +60,6 @@ The AI tools run in Python.
 - **DependencyControl v0.9.1** is included in the installer, the portable zip, the AppImage and
   the macOS app. AppImage and macOS builds copy it into the user's automation folder on first
   run, where it can update itself.
-
-### Build
-
-- Fixes for building with current toolchains and dependencies (Boost, CMake 4, ffms2, AviSynth+,
-  SCXVid, BestSource).
 
 ## Building on Windows
 
