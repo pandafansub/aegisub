@@ -43,7 +43,13 @@ if (Test-Path $gitVersionHeaderPath) {
   }
 }
 
-$gitRevision = $lastSvnRevision + ((git -C $repositoryRootPath log --pretty=oneline "$($lastSvnHash)..HEAD" 2>$null | Measure-Object).Count)
+git -C $repositoryRootPath cat-file -e "$($lastSvnHash)^{commit}" 2>$null
+if ($LASTEXITCODE -eq 0) {
+  $gitRevision = $lastSvnRevision + [int](git -C $repositoryRootPath rev-list --count "$($lastSvnHash)..HEAD")
+} else {
+  # History that does not reach the SVN import (imported from a source archive)
+  $gitRevision = $lastSvnRevision + [int](git -C $repositoryRootPath rev-list --count HEAD)
+}
 $gitBranch = git -C $repositoryRootPath symbolic-ref --short HEAD 2>$null
 $gitHash = git -C $repositoryRootPath rev-parse --short HEAD 2>$null
 $gitVersionString = $gitRevision, $gitBranch, $gitHash -join '-'
