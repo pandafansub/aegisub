@@ -402,15 +402,41 @@ void AI(wxTreebook *book, Preferences *parent) {
 
 	auto speech = p->PageSizer(_("Speech to Text"));
 	const wxString provider_arr[2] = { "Whisper", "Google" };
-	p->OptionChoice(speech, _("Provider"), wxArrayString(2, provider_arr), "Tool/AI/Speech/Provider");
-	const wxString whisper_arr[5] = { "large-v3-turbo", "large-v3", "medium", "small", "base" };
-	p->OptionChoice(speech, _("Whisper: model"), wxArrayString(5, whisper_arr), "Tool/AI/Speech/Whisper/Model");
-	p->OptionBrowseFile(speech, _("Google: service account key"), "Tool/AI/Speech/Google/Credentials", _("JSON files") + " (*.json)|*.json");
-	p->OptionAdd(speech, _("Google: location"), "Tool/AI/Speech/Google/Location");
-	p->OptionAdd(speech, _("Google: model"), "Tool/AI/Speech/Google/Model");
+	auto provider = p->OptionChoice(speech, _("Provider"), wxArrayString(2, provider_arr), "Tool/AI/Speech/Provider");
 
+	// Each provider's settings are in their own box, shown only for that provider.
+	// PageSizer adds the box and a spacer after it to the page.
+	auto provider_box = [&](wxString const& title) {
+		auto flex = p->PageSizer(title);
+		size_t n = p->sizer->GetItemCount();
+		return std::make_pair(flex, std::make_pair(p->sizer->GetItem(n - 2), p->sizer->GetItem(n - 1)));
+	};
+
+	auto whisper = provider_box("Whisper");
+	const wxString whisper_arr[5] = { "large-v3-turbo", "large-v3", "medium", "small", "base" };
+	p->OptionChoice(whisper.first, _("Model"), wxArrayString(5, whisper_arr), "Tool/AI/Speech/Whisper/Model");
+
+	auto google = provider_box("Google Cloud");
+	p->OptionBrowseFile(google.first, _("Service account key"), "Tool/AI/Speech/Google/Credentials", _("JSON files") + " (*.json)|*.json");
+	p->OptionAdd(google.first, _("Location"), "Tool/AI/Speech/Google/Location");
+	p->OptionAdd(google.first, _("Model"), "Tool/AI/Speech/Google/Model");
+
+	auto show_provider = [=] {
+		bool is_google = provider->GetStringSelection() == "Google";
+		whisper.second.first->Show(!is_google);
+		whisper.second.second->Show(!is_google);
+		google.second.first->Show(is_google);
+		google.second.second->Show(is_google);
+		p->Layout();
+		p->FitInside();
+	};
+	provider->Bind(wxEVT_COMBOBOX, [=](wxCommandEvent &evt) {
+		evt.Skip();
+		show_provider();
+	});
 
 	p->SetSizerAndFit(p->sizer);
+	show_provider();
 }
 
 /// Advanced preferences page

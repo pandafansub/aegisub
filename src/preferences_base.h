@@ -21,6 +21,7 @@
 #include <wx/scrolwin.h>
 
 class Preferences;
+class wxComboBox;
 class wxControl;
 class wxFlexGridSizer;
 class wxSizer;
@@ -46,7 +47,7 @@ public:
 	void CellSkip(wxFlexGridSizer *flex);
 	wxControl *OptionAdd(wxFlexGridSizer *flex, const wxString &name, const char *opt_name, double min=0, double max=INT_MAX, double inc=1);
 	wxTextCtrl *OptionAddMultiline(wxSizer *flex, const char *opt_name);
-	void OptionChoice(wxFlexGridSizer *flex, const wxString &name, const wxArrayString &choices, const char *opt_name);
+	wxComboBox *OptionChoice(wxFlexGridSizer *flex, const wxString &name, const wxArrayString &choices, const char *opt_name);
 	void OptionBrowse(wxFlexGridSizer *flex, const wxString &name, const char *opt_name, wxControl *enabler = nullptr, bool do_enable = false);
 	void OptionBrowseFile(wxFlexGridSizer *flex, const wxString &name, const char *opt_name, const wxString &wildcard);
 	/// A Python environment folder or interpreter, showing the interpreter it resolves to
