@@ -35,7 +35,7 @@
 #include <tuple>
 
 namespace {
-struct Font {
+struct CachedFont {
 	hb_font_t *hb = nullptr;
 	double cell_height = 0; ///< In font units
 	double descent = 0;
@@ -44,7 +44,7 @@ struct Font {
 
 std::mutex mutex;
 FT_Library library = nullptr;
-std::map<std::tuple<std::string, bool, bool>, std::unique_ptr<Font>> fonts;
+std::map<std::tuple<std::string, bool, bool>, std::unique_ptr<CachedFont>> fonts;
 
 /// The file fontconfig picks for a family, or a substitute as GDI would
 bool FindFont(std::string const& family, bool bold, bool italic, std::string *file, int *index) {
@@ -73,7 +73,7 @@ bool FindFont(std::string const& family, bool bold, bool italic, std::string *fi
 }
 
 /// The metrics of a font that GDI would use (see get_gdi_metrics in Pykara)
-bool ReadMetrics(std::string const& file, int index, Font *font) {
+bool ReadMetrics(std::string const& file, int index, CachedFont *font) {
 	if (!library && FT_Init_FreeType(&library))
 		return false;
 
@@ -115,17 +115,17 @@ bool ReadMetrics(std::string const& file, int index, Font *font) {
 	return true;
 }
 
-Font *GetFont(std::string const& family, bool bold, bool italic) {
+CachedFont *GetFont(std::string const& family, bool bold, bool italic) {
 	auto key = std::make_tuple(family, bold, italic);
 	auto it = fonts.find(key);
 	if (it != fonts.end())
 		return it->second.get();
 
-	std::unique_ptr<Font> font;
+	std::unique_ptr<CachedFont> font;
 	std::string file;
 	int index = 0;
 	if (FindFont(family, bold, italic, &file, &index)) {
-		font.reset(new Font);
+		font.reset(new CachedFont);
 		if (!ReadMetrics(file, index, font.get()))
 			font.reset();
 	}
@@ -135,7 +135,7 @@ Font *GetFont(std::string const& family, bool bold, bool italic) {
 }
 
 /// Sum of the advances of the shaped text, in font units
-double Advance(Font *font, const char *text, int length) {
+double Advance(CachedFont *font, const char *text, int length) {
 	static const hb_feature_t features[] = {
 		{HB_TAG('k','e','r','n'), 0, 0, (unsigned)-1},
 		{HB_TAG('l','i','g','a'), 0, 0, (unsigned)-1},
@@ -162,7 +162,7 @@ bool FreeTypeTextExtents(std::string const& family, bool bold, bool italic, std:
 {
 	std::lock_guard<std::mutex> lock(mutex);
 
-	Font *font = GetFont(family, bold, italic);
+	CachedFont *font = GetFont(family, bold, italic);
 	if (!font)
 		return false;
 
