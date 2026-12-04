@@ -57,9 +57,8 @@ The AI tools run in Python.
   - It captures stdout and stderr separately.
   - It can be cancelled from the progress dialog.
   - Its Python interpreter is set in *Preferences > Automation*.
-- **Pykara Templater** (*Automation* menu) runs [Pykara](https://github.com/pandafansub/pykara)
-  on the saved file and replaces the `fx` lines with its output. It uses the Python interpreter
-  from *Preferences > Automation*, or the `pykara` command in `PATH`.
+- **Pykara Templater** comes installed as a karaoke templater, alongside the built-in one
+  ([pandafansub/pykara](https://github.com/pandafansub/pykara)).
 - **DependencyControl v0.9.1** is included in the installer, the portable zip, the AppImage and
   the macOS app. AppImage and macOS builds copy it into the user's automation folder on first
   run, where it can update itself.
