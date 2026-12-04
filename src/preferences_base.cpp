@@ -17,6 +17,7 @@
 /// @ingroup configuration_ui
 
 #include "preferences_base.h"
+#include "combo_box.h"
 
 #include "colour_button.h"
 #include "compat.h"
@@ -182,11 +183,11 @@ wxTextCtrl *OptionPage::OptionAddMultiline(wxSizer *sizer, const char *opt_name)
 	return text;
 }
 
-wxComboBox *OptionPage::OptionChoice(wxFlexGridSizer *flex, const wxString &name, const wxArrayString &choices, const char *opt_name) {
+ComboBox *OptionPage::OptionChoice(wxFlexGridSizer *flex, const wxString &name, const wxArrayString &choices, const char *opt_name) {
 	parent->AddChangeableOption(opt_name);
 	const auto opt = OPT_GET(opt_name);
 
-	auto cb = new wxComboBox(this, -1, wxEmptyString, wxDefaultPosition, wxDefaultSize, choices, wxCB_READONLY | wxCB_DROPDOWN);
+	auto cb = new ComboBox(this, -1, wxEmptyString, wxDefaultPosition, wxDefaultSize, choices, wxCB_READONLY | wxCB_DROPDOWN);
 	Add(flex, name, cb);
 
 	switch (opt->GetType()) {

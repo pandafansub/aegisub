@@ -20,6 +20,7 @@
 ///
 
 #include "dialog_search_replace.h"
+#include "combo_box.h"
 
 #include "compat.h"
 #include "dialog_manager.h"
@@ -64,13 +65,13 @@ DialogSearchReplace<has_replace>::DialogSearchReplace(agi::Context* c)
 	settings->match_diacritics = OPT_GET("Tool/Search Replace/Match Diacritics")->GetBool();
 
 	auto find_sizer = new wxFlexGridSizer(2, 2, 5, 15);
-	find_edit = new wxComboBox(this, -1, "", wxDefaultPosition, wxSize(300, -1), recent_find, wxCB_DROPDOWN | wxTE_PROCESS_ENTER, StringBinder(&settings->find));
+	find_edit = new ComboBox(this, -1, "", wxDefaultPosition, wxSize(300, -1), recent_find, wxCB_DROPDOWN | wxTE_PROCESS_ENTER, StringBinder(&settings->find));
 	find_edit->SetMaxLength(0);
 	find_sizer->Add(new wxStaticText(this, -1, _("Find what:")), wxSizerFlags().Center().Left());
 	find_sizer->Add(find_edit);
 
 	if (has_replace) {
-		replace_edit = new wxComboBox(this, -1, "", wxDefaultPosition, wxSize(300, -1), lagi_MRU_wxAS("Replace"), wxCB_DROPDOWN | wxTE_PROCESS_ENTER, StringBinder(&settings->replace_with));
+		replace_edit = new ComboBox(this, -1, "", wxDefaultPosition, wxSize(300, -1), lagi_MRU_wxAS("Replace"), wxCB_DROPDOWN | wxTE_PROCESS_ENTER, StringBinder(&settings->replace_with));
 		replace_edit->SetMaxLength(0);
 		find_sizer->Add(new wxStaticText(this, -1, _("Replace with:")), wxSizerFlags().Center().Left());
 		find_sizer->Add(replace_edit);
@@ -162,7 +163,7 @@ void DialogSearchReplace<has_replace>::FindReplace(bool (SearchReplaceEngine::*f
 	UpdateDropDowns();
 }
 
-void update_mru(wxComboBox *cb, const char *mru_name) {
+void update_mru(ComboBox *cb, const char *mru_name) {
 	cb->Freeze();
 	cb->Clear();
 	cb->Append(lagi_MRU_wxAS(mru_name));

@@ -18,6 +18,8 @@
 
 #include "preferences.h"
 
+#include "combo_box.h"
+
 #include "ass_style_storage.h"
 #include "audio_provider_factory.h"
 #include "audio_renderer_waveform.h"

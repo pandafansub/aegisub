@@ -34,6 +34,8 @@
 
 #include "dialog_style_editor.h"
 
+#include "combo_box.h"
+
 #include "ass_dialogue.h"
 #include "ass_file.h"
 #include "ass_style.h"
@@ -58,9 +60,6 @@
 #include <wx/bmpbuttn.h>
 #include <wx/checkbox.h>
 #include <wx/msgdlg.h>
-#ifdef __WXGTK__
-#include <wx/odcombo.h>
-#endif
 #include <wx/sizer.h>
 #include <wx/spinctrl.h>
 #include <wx/stattext.h>
@@ -189,12 +188,7 @@ DialogStyleEditor::DialogStyleEditor(wxWindow *parent, AssStyle *style, agi::Con
 
 	// Create controls
 	StyleName = new wxTextCtrl(this, -1, to_wx(style->name));
-#ifdef __WXGTK__
-	FontName = new wxOwnerDrawnComboBox(this, -1, to_wx(style->font), wxDefaultPosition, wxSize(150, -1), 0, nullptr, wxCB_DROPDOWN);
-	FontName->SetPopupMaxHeight(FontName->GetCharHeight() * 25);
-#else
-	FontName = new wxComboBox(this, -1, to_wx(style->font), wxDefaultPosition, wxSize(150, -1), 0, nullptr, wxCB_DROPDOWN);
-#endif
+	FontName = new ComboBox(this, -1, to_wx(style->font), wxDefaultPosition, wxSize(150, -1), 0, nullptr, wxCB_DROPDOWN);
 	auto FontSize = num_text_ctrl(&work->fontsize, 0, 10000.0, 1.0, 0);
 	BoxBold = new wxCheckBox(this, -1, _("&Bold"));
 	BoxItalic = new wxCheckBox(this, -1, _("&Italic"));
@@ -221,7 +215,7 @@ DialogStyleEditor::DialogStyleEditor(wxWindow *parent, AssStyle *style, agi::Con
 	auto ScaleY = num_text_ctrl(&work->scaley, 0.0, 10000.0, 1, 2);
 	auto Angle = num_text_ctrl(&work->angle, -360.0, 360.0, 1.0, 2);
 	auto Spacing = num_text_ctrl(&work->spacing, 0.0, 1000.0, 0.1, 3);
-	Encoding = new wxComboBox(this, -1, "", wxDefaultPosition, wxDefaultSize, encodingStrings, wxCB_READONLY);
+	Encoding = new ComboBox(this, -1, "", wxDefaultPosition, wxDefaultSize, encodingStrings, wxCB_READONLY);
 
 	// Set control tooltips
 	StyleName->SetToolTip(_("Style name"));

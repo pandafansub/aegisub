@@ -47,7 +47,7 @@ class RetinaHelper;
 class VideoController;
 class VideoOutGL;
 class VisualToolBase;
-class wxComboBox;
+class ComboBox;
 class wxTextCtrl;
 class wxToolBar;
 struct FrameReadyEvent;
@@ -111,7 +111,7 @@ class VideoDisplay final : public wxGLCanvas {
 	std::unique_ptr<wxGLContext> glContext;
 
 	/// The dropdown box for selecting zoom levels
-	wxComboBox *zoomBox;
+	ComboBox *zoomBox;
 
 	/// Whether the display can be freely resized by the user
 	bool freeSize;
@@ -183,7 +183,7 @@ public:
 	VideoDisplay(
 		wxToolBar *visualSubToolBar,
 		bool isDetached,
-		wxComboBox *zoomBox,
+		ComboBox *zoomBox,
 		wxWindow* parent,
 		agi::Context *context);
 	~VideoDisplay();

@@ -28,6 +28,7 @@
 // Aegisub Project http://www.aegisub.org/
 
 #include "ass_exporter.h"
+#include "combo_box.h"
 #include "ass_file.h"
 #include "compat.h"
 #include "include/aegisub/context.h"
@@ -65,7 +66,7 @@ class DialogExport {
 	wxCheckListBox *filter_list;
 
 	/// A list of available target charsets
-	wxChoice *charset_list;
+	ComboBox *charset_list;
 
 	wxSizer *opt_sizer;
 
@@ -139,7 +140,7 @@ DialogExport::DialogExport(agi::Context *c)
 
 	// Charset dropdown list
 	wxStaticText *charset_list_label = new wxStaticText(&d, -1, _("Text encoding:"));
-	charset_list = new wxChoice(&d, -1, wxDefaultPosition, wxDefaultSize, agi::charset::GetEncodingsList<wxArrayString>());
+	charset_list = new ComboBox(&d, -1, "", wxDefaultPosition, wxDefaultSize, agi::charset::GetEncodingsList<wxArrayString>(), wxCB_READONLY);
 	wxSizer *charset_list_sizer = new wxBoxSizer(wxHORIZONTAL);
 	charset_list_sizer->Add(charset_list_label, wxSizerFlags().Center().Border(wxRIGHT));
 	charset_list_sizer->Add(charset_list, wxSizerFlags(1).Expand());

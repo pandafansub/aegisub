@@ -28,6 +28,7 @@
 // Aegisub Project http://www.aegisub.org/
 
 #include "ass_dialogue.h"
+#include "combo_box.h"
 #include "ass_file.h"
 #include "ass_style.h"
 #include "ass_style_storage.h"
@@ -91,7 +92,7 @@ class DialogStyleManager final : public wxDialog {
 	/// Style storage manager
 	AssStyleStorage Store;
 
-	wxComboBox *CatalogList;
+	ComboBox *CatalogList;
 	wxListBox *StorageList;
 	wxListBox *CurrentList;
 
@@ -272,7 +273,7 @@ DialogStyleManager::DialogStyleManager(agi::Context *context)
 
 	// Catalog
 	wxSizer *CatalogBox = new wxStaticBoxSizer(wxHORIZONTAL,this,_("Catalog of available storages"));
-	CatalogList = new wxComboBox(this,-1, "", wxDefaultPosition, wxSize(-1,-1), 0, nullptr, wxCB_READONLY);
+	CatalogList = new ComboBox(this,-1, "", wxDefaultPosition, wxSize(-1,-1), 0, nullptr, wxCB_READONLY);
 	wxButton *CatalogNew = new wxButton(this, -1, _("New"));
 	CatalogDelete = new wxButton(this, -1, _("Delete"));
 	CatalogBox->Add(CatalogList,1,wxEXPAND | wxRIGHT,5);

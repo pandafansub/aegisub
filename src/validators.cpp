@@ -169,18 +169,15 @@ bool DoubleSpinValidator::TransferFromWindow() {
 }
 
 int EnumBinderBase::Get() {
-	if (auto rb = dynamic_cast<wxRadioBox*>(GetWindow()))
-		return rb->GetSelection();
-	if (auto rb = dynamic_cast<wxComboBox*>(GetWindow()))
-		return rb->GetSelection();
+	// Radio boxes and combo boxes, including the owner-drawn ones
+	if (auto list = dynamic_cast<wxItemContainerImmutable*>(GetWindow()))
+		return list->GetSelection();
 	throw agi::InternalError("Control type not supported by EnumBinder");
 }
 
 void EnumBinderBase::Set(int value) {
-	if (auto rb = dynamic_cast<wxRadioBox*>(GetWindow()))
-		rb->SetSelection(value);
-	else if (auto rb = dynamic_cast<wxComboBox*>(GetWindow()))
-		rb->SetSelection(value);
+	if (auto list = dynamic_cast<wxItemContainerImmutable*>(GetWindow()))
+		list->SetSelection(value);
 	else
 		throw agi::InternalError("Control type not supported by EnumBinder");
 }

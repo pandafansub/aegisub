@@ -14,6 +14,8 @@
 //
 // Aegisub Project http://www.aegisub.org/
 
+#include "combo_box.h"
+
 #include <wx/settings.h>
 
 // Defined in osx_utils.mm
@@ -114,4 +116,9 @@ public:
 
 template<> inline void Placeholder<wxComboBox>::Create(wxWindow *parent, wxSize const& size, long style) {
 	wxComboBox::Create(parent, -1, "", wxDefaultPosition, size, 0, nullptr, style);
+}
+
+template<> inline void Placeholder<ComboBox>::Create(wxWindow *parent, wxSize const& size, long style) {
+	ComboBox::Create(parent, -1, "", wxDefaultPosition, size, 0, nullptr, style);
+	ComboBox::SetUp();
 }

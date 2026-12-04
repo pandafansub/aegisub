@@ -43,6 +43,7 @@ aegisub_src = files(
     'charset_detect.cpp',
     'colorspace.cpp',
     'colour_button.cpp',
+    'combo_box.cpp',
     'command/app.cpp',
     'command/audio.cpp',
     'command/automation.cpp',

@@ -34,6 +34,7 @@
 
 #include "auto4_lua.h"
 
+#include "combo_box.h"
 #include "headless.h"
 
 #include "colour_button.h"
@@ -55,9 +56,6 @@
 #include <wx/button.h>
 #include <wx/checkbox.h>
 #include <wx/combobox.h>
-#ifdef __WXGTK__
-#include <wx/odcombo.h>
-#endif
 #include <wx/dialog.h>
 #include <wx/gbsizer.h>
 #include <wx/panel.h>
@@ -344,21 +342,7 @@ namespace Automation4 {
 			void UnserialiseValue(const std::string &serialised) override { value = inline_string_decode(serialised); }
 
 			wxControl *Create(wxWindow *parent) override {
-#ifdef __WXGTK__
-				// GTK's own combo box shows the list as a menu that can close
-				// right after opening, as tall as the screen with many items
-				auto combo = new wxOwnerDrawnComboBox(parent, -1, to_wx(value), wxDefaultPosition, wxDefaultSize, to_wx(items), wxCB_READONLY, StringBinder(&value));
-				combo->SetPopupMaxHeight(combo->GetCharHeight() * 25);
-				// Unlike the native one, it is not sized for its items
-				int text_width = combo->GetTextExtent(to_wx(value)).GetWidth();
-				for (auto const& item : items)
-					text_width = std::max(text_width, combo->GetTextExtent(to_wx(item)).GetWidth());
-				int width = text_width + combo->GetButtonSize().GetWidth() + combo->GetCharWidth() * 3;
-				combo->SetMinSize(wxSize(std::max(width, combo->GetBestSize().GetWidth()), -1));
-				cw = combo;
-#else
-				cw = new wxComboBox(parent, -1, to_wx(value), wxDefaultPosition, wxDefaultSize, to_wx(items), wxCB_READONLY, StringBinder(&value));
-#endif
+				cw = new ComboBox(parent, -1, to_wx(value), wxDefaultPosition, wxDefaultSize, to_wx(items), wxCB_READONLY, StringBinder(&value));
 				cw->SetToolTip(to_wx(hint));
 				return cw;
 			}

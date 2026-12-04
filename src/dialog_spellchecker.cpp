@@ -15,6 +15,7 @@
 // Aegisub Project http://www.aegisub.org/
 
 #include "ass_dialogue.h"
+#include "combo_box.h"
 #include "ass_file.h"
 #include "compat.h"
 #include "dialog_manager.h"
@@ -66,7 +67,7 @@ class DialogSpellChecker final : public wxDialog {
 	wxTextCtrl *replace_word; ///< The replacement that will be used if "Replace" is clicked
 	wxListBox *suggest_list;  ///< The list of suggested replacements
 
-	wxComboBox *language;      ///< The list of available languages
+	ComboBox *language;      ///< The list of available languages
 	wxButton *add_button;      ///< Add word to currently active dictionary
 	wxButton *remove_button;   ///< Remove word from currently active dictionary
 
@@ -156,7 +157,7 @@ DialogSpellChecker::DialogSpellChecker(agi::Context *context)
 				language_names[i] = info->Description;
 		}
 
-		language = new wxComboBox(this, -1, "", wxDefaultPosition, wxDefaultSize, language_names, wxCB_DROPDOWN | wxCB_READONLY);
+		language = new ComboBox(this, -1, "", wxDefaultPosition, wxDefaultSize, language_names, wxCB_DROPDOWN | wxCB_READONLY);
 		wxString cur_lang = to_wx(OPT_GET("Tool/Spell Checker/Language")->GetString());
 		int cur_lang_index = dictionary_lang_codes.Index(cur_lang);
 		if (cur_lang_index == wxNOT_FOUND) cur_lang_index = dictionary_lang_codes.Index("en");
