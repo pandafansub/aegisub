@@ -34,6 +34,8 @@
 
 #include "subtitle_format.h"
 
+#include "headless.h"
+
 #include "ass_dialogue.h"
 #include "ass_file.h"
 #include "compat.h"
@@ -93,6 +95,19 @@ bool SubtitleFormat::CanSave(const AssFile *subs) const {
 }
 
 agi::vfr::Framerate SubtitleFormat::AskForFPS(bool allow_vfr, bool show_smpte, agi::vfr::Framerate const& fps) {
+	if (headless::Enabled()) {
+		auto const& given = headless::GetAnswers().fps;
+		if (!given.empty()) {
+			auto slash = given.find('/');
+			if (slash != std::string::npos)
+				return agi::vfr::Framerate(std::stoll(given.substr(0, slash)), std::stoll(given.substr(slash + 1)));
+			return agi::vfr::Framerate(std::stod(given));
+		}
+		if (fps.IsLoaded() && (allow_vfr || !fps.IsVFR()))
+			return fps;
+		throw agi::InvalidInputException("this subtitle format needs a frame rate; give it with --fps or --video");
+	}
+
 	wxArrayString choices;
 
 	bool vidLoaded = false;

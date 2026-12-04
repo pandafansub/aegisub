@@ -1,5 +1,8 @@
 subdir('libresrc')
 
+# Windows resources, linked into the executables only
+aegisub_res = []
+
 aegisub_src = files(
     'MatroskaParser.c',
     'aegisublocale.cpp',
@@ -99,6 +102,7 @@ aegisub_src = files(
     'gl_text.cpp',
     'gl_wrap.cpp',
     'grid_column.cpp',
+    'headless.cpp',
     'help_button.cpp',
     'hotkey.cpp',
     'hotkey_data_view_model.cpp',
@@ -213,19 +217,19 @@ elif host_machine.system() == 'windows'
                 wx_windres_args += arg
             endif
         endforeach
-        aegisub_src += windows.compile_resources('res/res.rc',
+        aegisub_res += windows.compile_resources('res/res.rc',
                                                  args: wx_windres_args,
                                                  depend_files: res_dep_files,
                                                  depends: version_h,
                                                  include_directories: [res_inc, version_inc])
     else # subproject
         wx_inc = wx.include_directories('wxmono')
-        aegisub_src += windows.compile_resources('res/res.rc',
+        aegisub_res += windows.compile_resources('res/res.rc',
                                                  depend_files: res_dep_files,
                                                  depends: version_h,
                                                  include_directories: [res_inc, version_inc, wx_inc])
     endif
-    aegisub_src += windows.compile_resources('res/strings.rc')
+    aegisub_res += windows.compile_resources('res/strings.rc')
 endif
 
 if host_machine.system() != 'windows'

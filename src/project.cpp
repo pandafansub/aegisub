@@ -16,6 +16,8 @@
 
 #include "project.h"
 
+#include "headless.h"
+
 #include "ass_dialogue.h"
 #include "ass_file.h"
 #include "async_video_provider.h"
@@ -83,6 +85,10 @@ void Project::ReloadVideo() {
 }
 
 void Project::ShowError(wxString const& message) {
+	if (headless::Enabled()) {
+		headless::Error(from_wx(message));
+		return;
+	}
 	wxMessageBox(message, "Error loading file", wxOK | wxICON_ERROR | wxCENTER, context->parent);
 }
 
@@ -152,7 +158,8 @@ bool Project::DoLoadSubtitles(agi::fs::path const& path, std::string encoding, P
 		sel.insert(active_line);
 	}
 	context->selectionController->SetSelectionAndActive(std::move(sel), active_line);
-	context->subsGrid->ScrollTo(properties.scroll_position);
+	if (context->subsGrid) // No grid without a GUI
+		context->subsGrid->ScrollTo(properties.scroll_position);
 
 	return true;
 }
@@ -239,7 +246,7 @@ void Project::LoadUnloadFiles(ProjectProperties properties) {
 
 void Project::DoLoadAudio(agi::fs::path const& path, bool quiet) {
 	if (!progress)
-		progress = new DialogProgress(context->parent);
+		progress = headless::Enabled() ? static_cast<agi::BackgroundRunner *>(new headless::Runner) : new DialogProgress(context->parent);
 
 	try {
 		try {
@@ -285,7 +292,7 @@ void Project::CloseAudio() {
 
 bool Project::DoLoadVideo(agi::fs::path const& path) {
 	if (!progress)
-		progress = new DialogProgress(context->parent);
+		progress = headless::Enabled() ? static_cast<agi::BackgroundRunner *>(new headless::Runner) : new DialogProgress(context->parent);
 
 	try {
 		auto old_matrix = context->ass->GetScriptInfo("YCbCr Matrix");
@@ -304,7 +311,9 @@ bool Project::DoLoadVideo(agi::fs::path const& path) {
 
 	AnnounceVideoProviderModified(video_provider.get());
 
-	UpdateVideoProperties(context->ass.get(), video_provider.get(), context->parent);
+	// Without a GUI, leave the script's resolution and matrix as they are
+	if (!headless::Enabled())
+		UpdateVideoProperties(context->ass.get(), video_provider.get(), context->parent);
 	video_provider->LoadSubtitles(context->ass.get());
 
 	timecodes = video_provider->GetFPS();
@@ -315,8 +324,12 @@ bool Project::DoLoadVideo(agi::fs::path const& path) {
 	SetPath(video_file, "?video", "Video", path);
 
 	std::string warning = video_provider->GetWarning();
-	if (!warning.empty())
-		wxMessageBox(to_wx(warning), "Warning", wxICON_WARNING | wxOK);
+	if (!warning.empty()) {
+		if (headless::Enabled())
+			headless::Info("warning: " + warning);
+		else
+			wxMessageBox(to_wx(warning), "Warning", wxICON_WARNING | wxOK);
+	}
 
 	video_has_subtitles = false;
 	if (agi::fs::HasExtension(path, "mkv"))

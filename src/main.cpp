@@ -83,7 +83,9 @@ namespace config {
 	Automation4::AutoloadScriptManager *global_scripts;
 }
 
-wxIMPLEMENT_APP(AegisubApp);
+// main()/WinMain() is in gui_main.cpp, so that aegisub-cli can share
+// everything else with its own entry point
+wxIMPLEMENT_APP_NO_MAIN(AegisubApp);
 
 static const char *LastStartupState = nullptr;
 

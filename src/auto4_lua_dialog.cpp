@@ -34,6 +34,8 @@
 
 #include "auto4_lua.h"
 
+#include "headless.h"
+
 #include "colour_button.h"
 #include "compat.h"
 #include "string_codec.h"
@@ -525,6 +527,83 @@ namespace Automation4 {
 		}
 
 		return use_buttons ? 2 : 1;
+	}
+
+	std::string LuaDialog::AnswerHeadless() {
+		auto const& answers = headless::GetAnswers();
+
+		// Describe the dialog so the names to answer with can be found
+		if (headless::GetVerbosity() == headless::Verbosity::Verbose) {
+			std::string text = "dialog:";
+			for (auto& control : controls) {
+				if (control->name.empty() || !control->CanSerialiseValue()) continue;
+				text += "\n  " + control->name + " = " + inline_string_decode(control->SerialiseValue());
+			}
+			if (use_buttons) {
+				text += "\n  buttons:";
+				for (auto const& button : buttons)
+					text += " [" + (button.second.empty() ? std::string(button.first == wxID_CANCEL ? "Cancel" : "OK") : button.second) + "]";
+			}
+			headless::Debug(text);
+		}
+
+		for (auto const& answer : answers.values) {
+			auto control = boost::find_if(controls, [&](std::unique_ptr<LuaDialogControl> const& c) {
+				return c->name == answer.first;
+			});
+			// The same answers are given to every dialog, which may not have all of them
+			if (control == end(controls)) continue;
+			if (!(*control)->CanSerialiseValue())
+				return "dialog control '" + answer.first + "' cannot be set";
+
+			std::string value = answer.second;
+			if (dynamic_cast<LuaControl::Checkbox *>(control->get())) {
+				auto lower = boost::to_lower_copy(value);
+				if (lower == "true" || lower == "yes" || lower == "1" || lower == "on")
+					value = "1";
+				else if (lower == "false" || lower == "no" || lower == "0" || lower == "off")
+					value = "0";
+				else
+					return "dialog control '" + answer.first + "' is a checkbox: use true or false";
+			}
+			else if (!dynamic_cast<LuaControl::IntEdit *>(control->get()) && !dynamic_cast<LuaControl::FloatEdit *>(control->get()))
+				value = inline_string_encode(value);
+			(*control)->UnserialiseValue(value);
+		}
+
+		if (!use_buttons)
+			return "";
+
+		if (buttons.empty()) {
+			buttons.emplace_back(wxID_OK, "");
+			buttons.emplace_back(wxID_CANCEL, "");
+		}
+
+		if (answers.button.empty()) {
+			// The default button: OK, or the first one
+			button_pushed = 0;
+			for (size_t i = 0; i < buttons.size(); ++i) {
+				if (buttons[i].first == wxID_OK || buttons[i].first == wxID_YES || buttons[i].first == wxID_SAVE) {
+					button_pushed = i;
+					break;
+				}
+			}
+			return "";
+		}
+
+		auto wanted = boost::to_lower_copy(answers.button);
+		std::string labels;
+		for (size_t i = 0; i < buttons.size(); ++i) {
+			auto label = buttons[i].second;
+			if (label.empty())
+				label = buttons[i].first == wxID_CANCEL ? "Cancel" : "OK";
+			if (boost::to_lower_copy(label) == wanted) {
+				button_pushed = i;
+				return "";
+			}
+			labels += (labels.empty() ? "" : ", ") + label;
+		}
+		return "the dialog has no button '" + answers.button + "' (buttons: " + labels + ")";
 	}
 
 	std::string LuaDialog::Serialise() {

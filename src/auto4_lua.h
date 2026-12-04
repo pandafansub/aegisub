@@ -220,6 +220,11 @@ namespace Automation4 {
 		/// in a single table
 		int LuaReadBack(lua_State *L);
 
+		/// Without a GUI: fill in the controls and press a button with the
+		/// answers given on the command line
+		/// @return An error message, or empty
+		std::string AnswerHeadless();
+
 		// ScriptDialog implementation
 		wxWindow* CreateWindow(wxWindow *parent) override;
 		std::string Serialise() override;

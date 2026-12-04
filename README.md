@@ -67,6 +67,20 @@ The AI tools run in Python.
   the macOS app. AppImage and macOS builds copy it into the user's automation folder on first
   run, where it can update itself.
 
+### Command line
+
+`aegisub-cli` runs macros and converts subtitles without opening Aegisub. It uses Aegisub's
+settings, scripts and Python environment.
+
+```sh
+aegisub-cli macros legenda.ass                       # list the macros
+aegisub-cli run legenda.ass "Apply karaoke template" -o saida.ass
+aegisub-cli run legenda.ass "Meu script/Macro" --lines 1-5 --set campo=valor --button OK --in-place
+aegisub-cli convert legenda.ass legenda.srt          # format from the extension
+```
+
+See `aegisub-cli --help` for the options (video, selected lines, answers to script dialogs).
+
 ## Building on Windows
 
 Prerequisites:

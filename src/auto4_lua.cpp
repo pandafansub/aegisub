@@ -45,6 +45,7 @@
 #include "command/command.h"
 #include "compat.h"
 #include "frame_main.h"
+#include "headless.h"
 #include "include/aegisub/context.h"
 #include "options.h"
 #include "project.h"
@@ -127,6 +128,9 @@ namespace {
 
 	const char *clipboard_get()
 	{
+		// No clipboard without a GUI
+		if (headless::Enabled())
+			return nullptr;
 		std::string data;
 		agi::dispatch::Main().Sync([&] { data = GetClipboard(); });
 		if (data.empty())
@@ -137,6 +141,8 @@ namespace {
 	bool clipboard_set(const char *str)
 	{
 		bool succeeded = false;
+		if (headless::Enabled())
+			return false;
 
 		agi::dispatch::Main().Sync([&] {
 			wxClipboard &cb = *wxTheClipboard;
@@ -421,6 +427,12 @@ namespace {
 		lua_pop(L, 1);
 		if (typeid(*et) != typeid(AssStyle))
 			return error(L, "Not a style entry");
+
+#ifndef _WIN32
+		// Measured with the GUI toolkit, which aegisub-cli starts only when there is a display
+		if (headless::Enabled() && !headless::HasGui())
+			return error(L, "text_extents needs a graphical session (no display was found)");
+#endif
 
 		double width, height, descent, extlead;
 		if (!Automation4::CalculateTextExtents(static_cast<AssStyle*>(et.get()),
@@ -853,6 +865,7 @@ namespace {
 	void LuaThreadedCall(lua_State *L, int nargs, int nresults, std::string const& title, wxWindow *parent, bool can_open_config)
 	{
 		bool failed = false;
+		bool cancelled = false;
 		BackgroundScriptRunner bsr(parent, title);
 		try {
 			bsr.Run([&](ProgressSink *ps) {
@@ -863,6 +876,8 @@ namespace {
 				lua_insert(L, -nargs - 2);
 
 				if (lua_pcall(L, nargs, nresults, -nargs - 2)) {
+					// aegisub.cancel() raises an error without a message
+					cancelled = lua_isnil(L, -1);
 					if (!lua_isnil(L, -1)) {
 						// if the call failed, log the error here
 						ps->Log("\n\nLua reported a runtime error:\n");
@@ -881,8 +896,11 @@ namespace {
 				lua_pop(L, 2);
 			throw;
 		}
-		if (failed)
+		if (failed) {
+			if (headless::Enabled() && !cancelled)
+				headless::Error("the script reported an error");
 			throw agi::UserCancelException("Script threw an error");
+		}
 	}
 
 	// LuaFeature
@@ -1045,6 +1063,8 @@ namespace {
 		catch (agi::UserCancelException const&) {
 			subsobj->Cancel();
 			stackcheck.check_stack(0);
+			if (headless::Enabled())
+				headless::SetCancelled();
 			return;
 		}
 

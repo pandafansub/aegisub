@@ -34,6 +34,8 @@
 
 #include "auto4_lua.h"
 
+#include "headless.h"
+
 #include "compat.h"
 
 #include <libaegisub/dispatch.h>
@@ -190,7 +192,13 @@ namespace Automation4 {
 		ProgressSink *ps = GetObjPointer(L, lua_upvalueindex(1));
 
 		LuaDialog dlg(L, true); // magically creates the config dialog structure etc
-		ps->ShowDialog(&dlg);
+		if (headless::Enabled()) {
+			auto err = dlg.AnswerHeadless();
+			if (!err.empty())
+				return error(L, "%s", err.c_str());
+		}
+		else
+			ps->ShowDialog(&dlg);
 
 		// more magic: puts two values on stack: button pushed and table with control results
 		return dlg.LuaReadBack(L);
@@ -204,6 +212,27 @@ namespace Automation4 {
 		wxString wildcard(check_wxstring(L, 4));
 		bool multiple = !!lua_toboolean(L, 5);
 		bool must_exist = lua_toboolean(L, 6) || lua_isnil(L, 6);
+
+		if (headless::Enabled()) {
+			auto& files = headless::GetAnswers().files;
+			if (files.empty()) {
+				headless::Info("a script asked for a file to open; give one with --file");
+				lua_pushnil(L);
+			}
+			else if (multiple) {
+				lua_createtable(L, files.size(), 0);
+				for (size_t i = 0; !files.empty(); ++i) {
+					lua_pushstring(L, files.front().c_str());
+					lua_rawseti(L, -2, i + 1);
+					files.pop_front();
+				}
+			}
+			else {
+				lua_pushstring(L, files.front().c_str());
+				files.pop_front();
+			}
+			return 1;
+		}
 
 		int flags = wxFD_OPEN;
 		if (multiple)
@@ -240,6 +269,19 @@ namespace Automation4 {
 		wxString file(check_wxstring(L, 3));
 		wxString wildcard(check_wxstring(L, 4));
 		bool prompt_overwrite = !lua_toboolean(L, 5);
+
+		if (headless::Enabled()) {
+			auto& files = headless::GetAnswers().files;
+			if (files.empty()) {
+				headless::Info("a script asked for a file to save to; give one with --file");
+				lua_pushnil(L);
+			}
+			else {
+				lua_pushstring(L, files.front().c_str());
+				files.pop_front();
+			}
+			return 1;
+		}
 
 		int flags = wxFD_SAVE;
 		if (prompt_overwrite)

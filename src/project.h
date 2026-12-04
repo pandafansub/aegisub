@@ -25,7 +25,7 @@
 class AsyncVideoProvider;
 class DialogProgress;
 class wxString;
-namespace agi { class AudioProvider; }
+namespace agi { class AudioProvider; class BackgroundRunner; }
 namespace agi { struct Context; }
 struct ProjectProperties;
 
@@ -46,7 +46,8 @@ class Project {
 	agi::signal::Signal<std::vector<int> const&> AnnounceKeyframesModified;
 
 	bool video_has_subtitles = false;
-	DialogProgress *progress = nullptr;
+	/// A progress dialog, or the console without a GUI
+	agi::BackgroundRunner *progress = nullptr;
 	agi::Context *context = nullptr;
 
 	void ShowError(wxString const& message);

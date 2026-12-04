@@ -452,14 +452,34 @@ if host_machine.system() == 'windows'
     link_depends += manifest_file
 endif
 
-aegisub = executable('aegisub', aegisub_src, version_h, acconf, resrc,
-                     link_with: [libresrc, libluabins, libaegisub],
+aegisub_inc = [libaegisub_inc, libresrc_inc, version_inc, deps_inc, include_directories('src')]
+
+# Everything but the entry points, shared by aegisub and aegisub-cli. Linked
+# whole: some parts only register themselves from static initializers.
+aegisub_core = static_library('aegisub_core', aegisub_src, version_h, acconf, resrc,
+                              link_with: [libresrc, libluabins, libaegisub],
+                              include_directories: aegisub_inc,
+                              cpp_pch: aegisub_cpp_pch,
+                              c_pch: aegisub_c_pch,
+                              dependencies: deps)
+
+aegisub = executable('aegisub', 'src/gui_main.cpp', aegisub_res,
+                     link_whole: aegisub_core,
                      link_args: link_args,
                      link_depends: link_depends,
-                     include_directories: [libaegisub_inc, libresrc_inc, version_inc, deps_inc, include_directories('src')],
-                     cpp_pch: aegisub_cpp_pch,
-                     c_pch: aegisub_c_pch,
+                     include_directories: aegisub_inc,
                      install: true,
                      install_dir: bindir,
                      dependencies: deps,
                      win_subsystem: 'windows')
+
+# Only the headers of the generated resources: their code is in aegisub_core
+aegisub_cli = executable('aegisub-cli', 'src/cli/aegisub_cli.cpp', version_h, acconf, resrc[0][1], resrc[1][1], aegisub_res,
+                         link_whole: aegisub_core,
+                         link_args: link_args,
+                         link_depends: link_depends,
+                         include_directories: aegisub_inc,
+                         install: host_machine.system() == 'windows',
+                         install_dir: bindir,
+                         dependencies: deps,
+                         win_subsystem: 'console')

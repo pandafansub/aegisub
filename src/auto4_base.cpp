@@ -29,6 +29,8 @@
 
 #include "auto4_base.h"
 
+#include "headless.h"
+
 #include "ass_file.h"
 #include "ass_style.h"
 #include "compat.h"
@@ -223,8 +225,10 @@ namespace Automation4 {
 	}
 
 	BackgroundScriptRunner::BackgroundScriptRunner(wxWindow *parent, std::string const& title)
-	: impl(new DialogProgress(parent, to_wx(title)))
+	: title(title)
 	{
+		if (!headless::Enabled())
+			impl.reset(new DialogProgress(parent, to_wx(title)));
 	}
 
 	BackgroundScriptRunner::~BackgroundScriptRunner()
@@ -233,6 +237,13 @@ namespace Automation4 {
 
 	void BackgroundScriptRunner::Run(std::function<void (ProgressSink*)> task)
 	{
+		if (!impl) {
+			headless::Run(title, [&](agi::ProgressSink *ps) {
+				ProgressSink aps(ps, this);
+				task(&aps);
+			});
+			return;
+		}
 		impl->Run([&](agi::ProgressSink *ps) {
 			ProgressSink aps(ps, this);
 			task(&aps);
@@ -246,7 +257,7 @@ namespace Automation4 {
 
 	std::string BackgroundScriptRunner::GetTitle() const
 	{
-		return from_wx(impl->GetTitle());
+		return impl ? from_wx(impl->GetTitle()) : title;
 	}
 
 	// Script
