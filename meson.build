@@ -158,6 +158,10 @@ else
         'wxBUILD_MONOLITHIC': true,     # otherwise breaks project generation w/ meson
         'CMAKE_POLICY_VERSION_MINIMUM': '3.5'  # CMake >= 4 rejects wx's old cmake_minimum_required
     })
+    if host_machine.system() == 'darwin'
+        # The libpng bundled with wx 3.1 includes <fp.h>, gone from current macOS SDKs
+        opt_var.add_cmake_defines({'wxUSE_LIBPNG': 'sys'})
+    endif
 
     if get_option('wx_version').version_compare('>=3.3.0')
         wx = cmake.subproject('wxWidgets-master', options: opt_var)
@@ -177,10 +181,12 @@ else
         ]
     endif
 
-    if host_machine.system() == 'windows' or host_machine.system() == 'darwin'
+    if host_machine.system() == 'windows'
         deps += [
             wx.dependency('wxpng'),
         ]
+    elif host_machine.system() == 'darwin'
+        deps += dependency('libpng')
     endif
 
     if host_machine.system() == 'windows'

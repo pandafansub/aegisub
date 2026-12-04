@@ -128,7 +128,7 @@ jobs:
           # Skip brew update for now, see https://github.com/actions/setup-python/issues/577
           # brew update
           brew install ninja
-          brew install libass zlib ffms2 fftw hunspell
+          brew install libass zlib ffms2 fftw hunspell libpng
           brew install pulseaudio  # NO OpenAL in github CI
 
       - name: Install dependencies (Linux)
