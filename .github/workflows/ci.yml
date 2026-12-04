@@ -274,7 +274,7 @@ jobs:
 
           ./linuxdeploy --appdir appdir --desktop-file=appdir/aegisub.desktop
 
-          # .DirIcon must be a PNG; the install points it at the SVG icon
+          # Replace the installed 64x64 .DirIcon with a 256x256 render of the SVG icon
           rm appdir/.DirIcon
           rsvg-convert -w 256 -h 256 appdir/usr/share/icons/hicolor/scalable/apps/aegisub.svg -o appdir/.DirIcon
 
