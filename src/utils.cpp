@@ -113,7 +113,8 @@ void RestartAegisub() {
 	if (wxGetEnv("APPIMAGE", &appimage) && !appimage.empty())
 		exe = appimage;
 	wxWCharBuffer path = exe.wc_str();
-	const wchar_t *argv[] = { path.data(), nullptr };
+	// Not const: wxWidgets 3.0 only takes wchar_t **
+	wchar_t *argv[] = { path.data(), nullptr };
 	wxExecute(argv);
 #endif
 }

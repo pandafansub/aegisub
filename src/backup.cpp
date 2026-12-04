@@ -225,7 +225,7 @@ wxString Item::Name() const {
 	if (id == "root_files") return _("Other files in the user folder");
 	if (id == "data_automation") return _("Automation scripts");
 	if (id == "data_dictionaries") return _("Dictionaries");
-	return wxString::FromUTF8(id);
+	return wxString::FromUTF8(id.c_str());
 }
 
 std::vector<Item> const& Items() {
@@ -326,7 +326,7 @@ bool Create(agi::fs::path const& zip, std::vector<Item const *> const& items,
 				LOG_W("backup") << "Could not read " << files[i].source;
 				continue;
 			}
-			stream.PutNextEntry(wxString::FromUTF8(files[i].name));
+			stream.PutNextEntry(wxString::FromUTF8(files[i].name.c_str()));
 			stream.Write(in);
 		}
 
