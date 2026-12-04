@@ -80,6 +80,9 @@ if host_machine.system() == 'darwin'
 elif host_machine.system() != 'windows'
     conf.set('WITH_FONTCONFIG', 1)
     deps += dependency('fontconfig')
+    # text_extents (text_extents_freetype.cpp)
+    deps += dependency('freetype2')
+    deps += dependency('harfbuzz')
 endif
 
 cxx = meson.get_compiler('cpp')

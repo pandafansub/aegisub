@@ -428,8 +428,8 @@ namespace {
 		if (typeid(*et) != typeid(AssStyle))
 			return error(L, "Not a style entry");
 
-#ifndef _WIN32
-		// Measured with the GUI toolkit, which aegisub-cli starts only when there is a display
+#if !defined(_WIN32) && !defined(WITH_FONTCONFIG)
+		// macOS measures with the GUI toolkit, which aegisub-cli starts only when there is a display
 		if (headless::Enabled() && !headless::HasGui())
 			return error(L, "text_extents needs a graphical session (no display was found)");
 #endif

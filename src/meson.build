@@ -239,7 +239,7 @@ if host_machine.system() != 'windows'
 endif
 
 if conf.has('WITH_FONTCONFIG')
-    aegisub_src += files('font_file_lister_fontconfig.cpp')
+    aegisub_src += files('font_file_lister_fontconfig.cpp', 'text_extents_freetype.cpp')
 endif
 
 if conf.has('WITH_CSRI')

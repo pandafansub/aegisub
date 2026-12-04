@@ -30,6 +30,9 @@
 #include "auto4_base.h"
 
 #include "headless.h"
+#ifdef WITH_FONTCONFIG
+#include "text_extents_freetype.h"
+#endif
 
 #include "ass_file.h"
 #include "ass_style.h"
@@ -121,7 +124,11 @@ namespace Automation4 {
 		DeleteObject(font);
 		DeleteObject(dc);
 
-#else // not WIN32
+#elif defined(WITH_FONTCONFIG)
+		// Linux: the values GDI would give, without the GUI toolkit (aegisub-cli)
+		if (!FreeTypeTextExtents(style->font, style->bold, style->italic, text, fontsize, spacing, width, height, descent, extlead))
+			return false;
+#else // macOS
 		wxMemoryDC thedc;
 
 		// fix fontsize to be 72 DPI
