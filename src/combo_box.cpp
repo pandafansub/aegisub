@@ -23,8 +23,8 @@
 void ComboBox::SetUp() {
 	SetPopupMaxHeight(GetCharHeight() * 25);
 
-	// Escape closes only the open list, as with the native control. Otherwise
-	// the dialog gets it and closes, destroying this with its list open.
+	// Escape closes only the open list. Otherwise the dialog closes and
+	// destroys this with its list open, which makes wxWidgets assert.
 	Bind(wxEVT_CHAR_HOOK, [this](wxKeyEvent &evt) {
 		if (evt.GetKeyCode() == WXK_ESCAPE && IsPopupShown())
 			Dismiss();
@@ -33,19 +33,16 @@ void ComboBox::SetUp() {
 	});
 
 	ready = true;
-	// Sizers ask again when laying out; a size given explicitly still wins
 	InvalidateBestSize();
 }
 
 ComboBox::~ComboBox() {
-	// The list would be drawn again after this is gone
 	if (IsPopupShown())
 		Dismiss();
 }
 
 wxSize ComboBox::DoGetBestSize() const {
-	// Unlike GTK's, it is not as wide as its longest item. Lists of fonts have
-	// thousands: the first ones are enough to size it.
+	// Font lists have thousands of items: the first ones are enough
 	wxSize size = wxOwnerDrawnComboBox::DoGetBestSize();
 	if (!ready)
 		return size;

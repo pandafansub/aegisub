@@ -406,8 +406,7 @@ void AI(wxTreebook *book, Preferences *parent) {
 	const wxString provider_arr[2] = { "Whisper", "Google" };
 	auto provider = p->OptionChoice(speech, _("Provider"), wxArrayString(2, provider_arr), "Tool/AI/Speech/Provider");
 
-	// Each provider's settings are in their own box, shown only for that provider.
-	// PageSizer adds the box and a spacer after it to the page.
+	// PageSizer adds the box and then a spacer to the page
 	auto provider_box = [&](wxString const& title) {
 		auto flex = p->PageSizer(title);
 		size_t n = p->sizer->GetItemCount();

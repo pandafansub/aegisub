@@ -1,8 +1,5 @@
--- Pykara bridge: runs the Pykara CLI (https://github.com/pandafansub/pykara) on
--- the saved subtitle file and replaces the generated "fx" lines with its output.
---
--- Pykara is run with the Python interpreter set in Preferences > Automation
--- (python from PATH if none is set) or, failing that, as the `pykara` command in PATH.
+-- Runs Pykara (https://github.com/pandafansub/pykara) on the saved file and
+-- replaces the "fx" lines with its output.
 
 local process = require "aegisub.process"
 
@@ -17,8 +14,8 @@ local FX_EFFECT = "fx"
 local SOURCE_EFFECTS = {
     karaoke = true,
 }
--- Runs the CLI's main function. "python -m pykara.interfaces.cli.main" works
--- too, but makes Python warn (RuntimeWarning) as the package imports main.
+-- Not "python -m pykara.interfaces.cli.main": the package imports main, which
+-- makes Python print a RuntimeWarning
 local PYKARA_RUN = "import sys; sys.argv[0] = 'pykara'; from pykara.interfaces.cli import main; sys.exit(main())"
 
 local function is_absolute_path(path)
@@ -93,9 +90,7 @@ local function missing_module(stderr)
     return stderr:match("No module named ['\"]?pykara") ~= nil
 end
 
--- Runs Pykara and returns the process result, or nil and an error message.
--- The Python interpreter set in Preferences > Automation (e.g. a virtual
--- environment's python) comes first; the pykara command in PATH is the fallback.
+-- The interpreter of Preferences > Automation first, then pykara from PATH
 local function run_pykara(input_path, output_path, extra_args)
     local function command(...)
         local args = {...}
@@ -175,7 +170,6 @@ local function parse_event_line(raw_line)
     }
 end
 
--- Returns the fx lines of a Pykara output file, or nil and an error message
 local function parse_generated_lines(content)
     local lines = {}
     local in_events = false
@@ -241,9 +235,7 @@ local function last_end_time(subs)
     return last
 end
 
--- Frame rate arguments for Pykara's frame-by-frame templates, from the open
--- video or loaded timecodes. PlaybackFPS in the file takes precedence, and
--- without a frame rate Pykara falls back to the file's dummy video, if any.
+-- For frame-by-frame templates. PlaybackFPS in the file takes precedence.
 -- Returns the arguments and a file to delete afterwards, or nil and an error.
 local function framerate_args(subs)
     if not aegisub.framerate or has_playback_fps(subs) then
@@ -330,7 +322,6 @@ local function apply_template(subs)
     comment_source_lines(subs)
     aegisub.set_undo_point("Pykara: apply template")
 
-    -- Warnings
     if messages ~= "" then
         show_text(messages)
     end

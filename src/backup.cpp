@@ -72,7 +72,6 @@ const char *RootPrefix(backup::Root root) {
 	return root == backup::Root::User ? "user/" : "data/";
 }
 
-/// Files of a path relative to a root: the file itself or every file of the folder
 std::vector<agi::fs::path> FilesOf(agi::fs::path const& path) {
 	std::vector<agi::fs::path> files;
 	boost::system::error_code ec;
@@ -88,11 +87,8 @@ std::vector<agi::fs::path> FilesOf(agi::fs::path const& path) {
 	return files;
 }
 
-/// Path of the item that holds the files directly in the user folder not
-/// claimed by another item
 const char *ROOT_FILES = "*";
 
-/// Files directly in the user folder that no other item backs up
 std::vector<agi::fs::path> RootFiles(agi::fs::path const& root) {
 	std::vector<agi::fs::path> files;
 	boost::system::error_code ec;
@@ -117,7 +113,6 @@ std::vector<agi::fs::path> RootFiles(agi::fs::path const& root) {
 	return files;
 }
 
-/// Files of one of an item's paths
 std::vector<agi::fs::path> ItemFiles(backup::Item const& item, std::string const& path) {
 	auto root = config::path->Decode(item.root == backup::Root::User ? "?user" : "?data");
 	if (path == ROOT_FILES)
@@ -125,7 +120,7 @@ std::vector<agi::fs::path> ItemFiles(backup::Item const& item, std::string const
 	return FilesOf(root/path);
 }
 
-/// Can files be created in this folder (or in the closest folder that exists)?
+/// Tests the closest folder that exists
 bool Writable(agi::fs::path dir) {
 	boost::system::error_code ec;
 	while (!dir.empty() && !bfs::exists(dir, ec))
@@ -144,7 +139,7 @@ bool Writable(agi::fs::path dir) {
 	return ok;
 }
 
-/// Is a name from a zip safe to extract (no absolute path, no "..")?
+/// No absolute path, no ".."
 bool SafeName(std::string const& name) {
 	if (name.empty() || name[0] == '/' || name.find('\\') != std::string::npos || name.find(':') != std::string::npos)
 		return false;
@@ -157,7 +152,6 @@ bool SafeName(std::string const& name) {
 	return true;
 }
 
-/// The item a file of the zip belongs to, and its path relative to the root
 backup::Item const *ItemOf(std::string const& name, std::string *relative) {
 	for (auto const& item : backup::Items()) {
 		std::string prefix = RootPrefix(item.root);
@@ -194,8 +188,7 @@ void WriteFile(agi::fs::path const& dest, std::string const& data) {
 	file.Get().write(data.data(), data.size());
 }
 
-/// Callers create a wxLogNull: wx would otherwise show its own error messages
-/// for files that are not zips, before ours
+/// Callers create a wxLogNull, or wx shows its own errors for non-zip files
 std::unique_ptr<wxZipInputStream> OpenZip(agi::fs::path const& zip, std::unique_ptr<wxFFileInputStream> &file) {
 	file.reset(new wxFFileInputStream(zip.wstring()));
 	if (!file->IsOk())
@@ -240,7 +233,7 @@ std::vector<Item> const& Items() {
 			{"dictionaries", Root::User, {"dictionaries"}, true, false, false},
 			{"history", Root::User, {"mru.json", "shift_history.json"}, false, true, false},
 			{"autosave", Root::User, {"autosave", "autoback", "recovered"}, false, false, false},
-			// Must come after every other user folder item, which claim their own files
+			// Must come last: the other items claim their files first
 			{"root_files", Root::User, {ROOT_FILES}, true, false, false},
 			{"data_automation", Root::Data, {"automation/autoload", "automation/include"}, false, false, true},
 			{"data_dictionaries", Root::Data, {"dictionaries"}, false, false, true},
@@ -415,8 +408,7 @@ ArchiveInfo Inspect(agi::fs::path const& zip) {
 			continue;
 		}
 
-		// Installation folder: fall back to the user folder, which Aegisub
-		// also reads scripts and dictionaries from
+		// Aegisub also reads scripts and dictionaries from the user folder
 		item.destination = RootDir(Root::Data);
 		bool writable = true;
 		for (auto const& path : item.item->paths)
@@ -428,7 +420,6 @@ ArchiveInfo Inspect(agi::fs::path const& zip) {
 		}
 	}
 
-	// Keep the order of Items()
 	for (auto const& item : Items()) {
 		for (auto const& a : found) {
 			if (a.item == &item)

@@ -201,10 +201,8 @@ public:
 	/// Get average FPS of this frame rate
 	double FPS() const { return double(numerator) / denominator; }
 
-	/// Numerator of the (average) FPS
 	int64_t Numerator() const { return numerator; }
 
-	/// Denominator of the (average) FPS
 	int64_t Denominator() const { return denominator; }
 
 	/// Does this frame rate need drop frames for SMPTE timeish frame numbers?

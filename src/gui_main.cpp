@@ -13,7 +13,7 @@
 // Aegisub Project http://www.aegisub.org/
 
 /// @file gui_main.cpp
-/// @brief Entry point of the GUI; the application is AegisubApp (main.cpp)
+/// @brief Entry point of the GUI (AegisubApp is in main.cpp)
 
 #include <wx/app.h>
 

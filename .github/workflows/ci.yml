@@ -12,7 +12,6 @@ on:
       - feature
   workflow_dispatch:
 
-# Cancel superseded runs of the same branch/PR
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -82,8 +81,7 @@ jobs:
             name: macOS Release,
             os: macos-15-intel,
             buildtype: release,
-            # The colour picker's screen capture (CGDisplayCreateImageForRect)
-            # is unavailable when targeting macOS 15+
+            # CGDisplayCreateImageForRect (colour picker) is unavailable from macOS 15
             macos_target: '11.0',
             args: -Ddefault_library=static -Dbuild_osx_bundle=true -Dlocal_boost=true -Dvapoursynth=enabled --force-fallback-for=ffms2
           }
@@ -146,7 +144,6 @@ jobs:
           apt-cache show $wx > /dev/null 2>&1 || wx=libwxgtk3.0-gtk3-dev
           sudo apt-get install ninja-build build-essential libx11-dev $wx libfreetype6-dev pkg-config libfontconfig1-dev libass-dev libasound2-dev libffms2-dev intltool libboost-all-dev libhunspell-dev libuchardet-dev libpulse-dev libopenal-dev libxxhash-dev nasm
 
-      # Meson picks up ccache/sccache automatically when it is on PATH
       - name: Setup compiler cache
         uses: hendrikmuhs/ccache-action@v1.2
         with:
@@ -192,7 +189,7 @@ jobs:
         if: matrix.config.os == 'windows-latest'
         with:
           name: ${{ matrix.config.name }} - installer
-          # Only the installer: on Windows aegisub-cli.exe matches Aegisub-*.exe too
+          # Windows matches aegisub-cli.exe to Aegisub-*.exe
           path: build/Aegisub-[0-9]*.exe
           if-no-files-found: error
       
@@ -278,7 +275,6 @@ jobs:
 
           ./linuxdeploy --appdir appdir --desktop-file=appdir/aegisub.desktop
 
-          # Replace the installed 64x64 .DirIcon with a 256x256 render of the SVG icon
           rm appdir/.DirIcon
           rsvg-convert -w 256 -h 256 appdir/usr/share/icons/hicolor/scalable/apps/aegisub.svg -o appdir/.DirIcon
 

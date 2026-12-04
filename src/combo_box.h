@@ -28,8 +28,8 @@
 #include <wx/odcombo.h>
 
 class ComboBox : public wxOwnerDrawnComboBox {
-	/// Created: before that, the base class asks for the best size while the
-	/// window does not exist yet, and measuring text would crash
+	/// Measuring text before the window exists crashes, and the base class
+	/// asks for the best size during creation
 	bool ready = false;
 
 	wxSize DoGetBestSize() const override;
@@ -38,7 +38,6 @@ public:
 	ComboBox() = default;
 	~ComboBox();
 
-	/// The constructors of wxComboBox
 	template<typename... Args>
 	ComboBox(wxWindow *parent, Args&&... args)
 	: wxOwnerDrawnComboBox(parent, std::forward<Args>(args)...)
@@ -49,11 +48,10 @@ public:
 	/// For two-step creation: call after Create
 	void SetUp();
 
-	/// The selected item, as with wxComboBox (wxTextEntry has one for the
-	/// selected text)
+	/// The selected item; wxTextEntry's would be the selected text
 	wxString GetStringSelection() const { return wxItemContainerImmutable::GetStringSelection(); }
 
-	/// As with wxComboBox (wxWidgets 3.0 does not have it for this control)
+	/// wxWidgets 3.0 lacks it for this control
 	bool IsListEmpty() const { return GetCount() == 0; }
 };
 #else

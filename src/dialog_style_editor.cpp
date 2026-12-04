@@ -387,8 +387,7 @@ DialogStyleEditor::DialogStyleEditor(wxWindow *parent, AssStyle *style, agi::Con
 	previewButton->Bind(EVT_COLOR, &DialogStyleEditor::OnPreviewColourChange, this);
 	FontName->Bind(wxEVT_TEXT_ENTER, &DialogStyleEditor::OnCommandPreviewUpdate, this);
 #ifdef __WXGTK__
-	// As in the native Windows control: after typing part of a name, Up/Down
-	// jump to the first font starting with it instead of the next list entry
+	// As in Windows: after typing part of a name, Up/Down go to the first match
 	FontName->Bind(wxEVT_KEY_DOWN, [this](wxKeyEvent &evt) {
 		int key = evt.GetKeyCode();
 		bool arrow = key == WXK_UP || key == WXK_DOWN || key == WXK_NUMPAD_UP || key == WXK_NUMPAD_DOWN;

@@ -51,7 +51,7 @@ if ($LASTEXITCODE -eq 0) {
   $gitRevision = $lastSvnRevision + [int](git -C $repositoryRootPath rev-list --count HEAD)
 }
 $gitBranch = git -C $repositoryRootPath symbolic-ref --short HEAD 2>$null
-# Branches such as feature/x would put a slash in the installer's file name
+# No slashes in the installer's file name
 if ($gitBranch) { $gitBranch = $gitBranch -replace '[/\\]', '-' }
 $gitHash = git -C $repositoryRootPath rev-parse --short HEAD 2>$null
 $gitVersionString = $gitRevision, $gitBranch, $gitHash -join '-'

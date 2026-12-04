@@ -169,7 +169,6 @@ bool DoubleSpinValidator::TransferFromWindow() {
 }
 
 int EnumBinderBase::Get() {
-	// Radio boxes and combo boxes, including the owner-drawn ones
 	if (auto list = dynamic_cast<wxItemContainerImmutable*>(GetWindow()))
 		return list->GetSelection();
 	throw agi::InternalError("Control type not supported by EnumBinder");
@@ -182,7 +181,6 @@ void EnumBinderBase::Set(int value) {
 		throw agi::InternalError("Control type not supported by EnumBinder");
 }
 
-// Text controls and combo boxes, including the owner-drawn ones
 bool StringBinder::TransferFromWindow() {
 	if (wxTextEntry *ctrl = dynamic_cast<wxTextEntry*>(GetWindow()))
 		*value = from_wx(ctrl->GetValue());

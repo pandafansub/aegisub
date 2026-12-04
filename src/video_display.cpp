@@ -94,10 +94,8 @@ static bool DisableVSync() {
 #include <cstring>
 #include <dlfcn.h>
 
-/// Same as the Windows version: buffer swaps that wait for the display refresh
-/// make the visual tools lag behind the mouse.
-/// wxGTK uses EGL (wx >= 3.2 on Wayland) or GLX. The functions are looked up at
-/// run time so that neither library has to be linked directly.
+/// wxGTK uses EGL (wx >= 3.2 on Wayland) or GLX: looked up at run time so that
+/// neither has to be linked
 template<typename Function>
 static Function GetSymbol(const char *name) {
 	return reinterpret_cast<Function>(dlsym(RTLD_DEFAULT, name));

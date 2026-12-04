@@ -128,7 +128,6 @@ namespace {
 
 	const char *clipboard_get()
 	{
-		// No clipboard without a GUI
 		if (headless::Enabled())
 			return nullptr;
 		std::string data;
@@ -204,7 +203,6 @@ namespace {
 		}
 	}
 
-	/// Frame rate of the open video, or of the loaded timecodes, which override it
 	int framerate(lua_State *L)
 	{
 		const agi::Context *c = get_context(L);
@@ -216,7 +214,6 @@ namespace {
 		auto const& fps = c->project->Timecodes();
 		lua_createtable(L, 0, 5);
 		set_field(L, "fps", fps.FPS());
-		// For variable frame rates these are the average frame rate
 		set_field(L, "numerator", (double)fps.Numerator());
 		set_field(L, "denominator", (double)fps.Denominator());
 		set_field(L, "vfr", fps.IsVFR());
@@ -225,8 +222,6 @@ namespace {
 		return 1;
 	}
 
-	/// Write the frame rate as v2 timecodes, covering at least the video and
-	/// the optional minimum number of frames
 	int save_timecodes(lua_State *L)
 	{
 		std::string path = check_string(L, 1);
@@ -429,7 +424,6 @@ namespace {
 			return error(L, "Not a style entry");
 
 #if !defined(_WIN32) && !defined(WITH_FONTCONFIG)
-		// macOS measures with the GUI toolkit, which aegisub-cli starts only when there is a display
 		if (headless::Enabled() && !headless::HasGui())
 			return error(L, "text_extents needs a graphical session (no display was found)");
 #endif

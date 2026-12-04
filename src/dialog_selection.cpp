@@ -234,7 +234,6 @@ void DialogSelection::Process(wxCommandEvent& event) {
 			break;
 	}
 
-	// Nothing matched: keep the selection and the dialog so the search can be adjusted
 	if (count == 0) {
 		wxMessageBox(message, _("Selection"), wxOK | wxCENTER, this);
 		return;

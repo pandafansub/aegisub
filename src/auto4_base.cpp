@@ -125,7 +125,6 @@ namespace Automation4 {
 		DeleteObject(dc);
 
 #elif defined(WITH_FONTCONFIG)
-		// Linux: the values GDI would give, without the GUI toolkit (aegisub-cli)
 		if (!FreeTypeTextExtents(style->font, style->bold, style->italic, text, fontsize, spacing, width, height, descent, extlead))
 			return false;
 #else // macOS

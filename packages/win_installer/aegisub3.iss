@@ -9,7 +9,6 @@ DefaultDirName={commonpf}\Aegisub
 PrivilegesRequired=poweruser
 ArchitecturesInstallIn64BitMode=x64
 ArchitecturesAllowed=x64
-; The PATH may change (addtopath task)
 ChangesEnvironment=yes
 
 #include "fragment_mainprogram.iss"

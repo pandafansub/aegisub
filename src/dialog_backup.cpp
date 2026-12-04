@@ -224,7 +224,6 @@ class DialogRestore final : public wxDialog {
 		return ids;
 	}
 
-	/// Back up what the restore is about to replace
 	bool SaveCurrent(std::vector<std::string> const& ids) {
 		std::vector<backup::Item const *> items;
 		for (auto const& item : backup::Items()) {
@@ -262,7 +261,7 @@ class DialogRestore final : public wxDialog {
 
 		EndModal(wxID_OK);
 
-		// Closing Aegisub is left to ShowRestoreDialog, once this dialog is gone
+		// Aegisub is closed by ShowRestoreDialog, after this dialog is gone
 		restart = restart_after;
 		if (restart)
 			return;
@@ -357,7 +356,6 @@ void ShowRestoreDialog(agi::Context *c) {
 		from_wx(_("Zip files (*.zip)") + "|*.zip"), c->parent);
 	if (zip.empty()) return;
 
-	// Check the file before offering to restore it
 	backup::ArchiveInfo info;
 	try {
 		info = backup::Inspect(zip);

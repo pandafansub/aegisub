@@ -80,7 +80,6 @@ if host_machine.system() == 'darwin'
 elif host_machine.system() != 'windows'
     conf.set('WITH_FONTCONFIG', 1)
     deps += dependency('fontconfig')
-    # text_extents (text_extents_freetype.cpp)
     deps += dependency('freetype2')
     deps += dependency('harfbuzz')
 endif
@@ -88,8 +87,7 @@ endif
 cxx = meson.get_compiler('cpp')
 cc = meson.get_compiler('c')
 
-# Boost 1.83 (GIL) uses `::template apply(` without template args, which
-# clang >= 19 rejects by default.
+# Boost 1.83 (GIL) code that clang >= 19 rejects by default
 add_project_arguments(cxx.get_supported_arguments('-Wno-missing-template-arg-list-after-template-kw'), language: 'cpp')
 
 deps += cc.find_library('m', required: false)
@@ -457,8 +455,7 @@ endif
 
 aegisub_inc = [libaegisub_inc, libresrc_inc, version_inc, deps_inc, include_directories('src')]
 
-# Everything but the entry points, shared by aegisub and aegisub-cli. Linked
-# whole: some parts only register themselves from static initializers.
+# Linked whole: some parts only register themselves from static initializers
 aegisub_core = static_library('aegisub_core', aegisub_src, version_h, acconf, resrc,
                               link_with: [libresrc, libluabins, libaegisub],
                               include_directories: aegisub_inc,
@@ -466,8 +463,7 @@ aegisub_core = static_library('aegisub_core', aegisub_src, version_h, acconf, re
                               c_pch: aegisub_c_pch,
                               dependencies: deps)
 
-# The entry points use the precompiled header too: on Windows it decides how
-# the system headers are included (WIN32_LEAN_AND_MEAN before windows.h)
+# The precompiled header defines WIN32_LEAN_AND_MEAN before windows.h
 aegisub = executable('aegisub', 'src/gui_main.cpp', aegisub_res,
                      link_whole: aegisub_core,
                      cpp_pch: aegisub_cpp_pch,
@@ -479,7 +475,7 @@ aegisub = executable('aegisub', 'src/gui_main.cpp', aegisub_res,
                      dependencies: deps,
                      win_subsystem: 'windows')
 
-# Only the headers of the generated resources: their code is in aegisub_core
+# Only the headers: the code of the generated resources is in aegisub_core
 aegisub_cli = executable('aegisub-cli', 'src/cli/aegisub_cli.cpp', version_h, acconf, resrc[0][1], resrc[1][1], aegisub_res,
                          link_whole: aegisub_core,
                          cpp_pch: aegisub_cpp_pch,

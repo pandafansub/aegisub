@@ -46,7 +46,6 @@ void Print(std::string const& message) {
 	std::fflush(stderr);
 }
 
-/// Progress of a task, on stderr
 class ConsoleProgressSink final : public agi::ProgressSink {
 	std::string title;
 	std::string message;
@@ -65,7 +64,7 @@ public:
 	void SetProgress(int64_t cur, int64_t max) override {
 		if (max <= 0) return;
 		int percent = (int)(cur * 100 / max);
-		// Every 10%, to keep the output readable when it goes to a file
+		// Every 10%, so the output stays readable in a log
 		if (percent / 10 == last_percent / 10) return;
 		last_percent = percent;
 		headless::Debug(agi::format("%s%d%%", title.empty() ? "" : title + ": ", percent));

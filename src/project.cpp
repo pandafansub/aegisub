@@ -311,7 +311,6 @@ bool Project::DoLoadVideo(agi::fs::path const& path) {
 
 	AnnounceVideoProviderModified(video_provider.get());
 
-	// Without a GUI, leave the script's resolution and matrix as they are
 	if (!headless::Enabled())
 		UpdateVideoProperties(context->ass.get(), video_provider.get(), context->parent);
 	video_provider->LoadSubtitles(context->ass.get());

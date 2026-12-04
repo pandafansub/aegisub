@@ -46,7 +46,6 @@ class Project {
 	agi::signal::Signal<std::vector<int> const&> AnnounceKeyframesModified;
 
 	bool video_has_subtitles = false;
-	/// A progress dialog, or the console without a GUI
 	agi::BackgroundRunner *progress = nullptr;
 	agi::Context *context = nullptr;
 

@@ -35,7 +35,6 @@ agi::fs::path ResolveInterpreter(agi::fs::path const& path) {
 		return path;
 
 #ifdef _WIN32
-	// venv, then conda environment or installation folder
 	for (auto candidate : {"Scripts/python.exe", "python.exe"}) {
 #else
 	for (auto candidate : {"bin/python3", "bin/python"}) {
@@ -53,7 +52,7 @@ agi::fs::path ConfiguredInterpreter() {
 		return agi::fs::path();
 	auto path = config::path->Decode(configured);
 	auto interpreter = ResolveInterpreter(path);
-	// A folder without an interpreter: keep it, so errors name what was set
+	// Kept so that errors name what was set
 	return interpreter.empty() ? path : interpreter;
 }
 

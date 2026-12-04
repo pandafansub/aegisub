@@ -296,7 +296,7 @@ void OptionPage::OptionBrowsePython(wxFlexGridSizer *flex, const wxString &name,
 	});
 	update_status();
 
-	// File dialogs cannot pick folders, so offer both
+	// File dialogs cannot pick folders
 	auto browse = new wxButton(this, -1, _("Browse..."));
 	browse->Bind(wxEVT_BUTTON, [=](wxCommandEvent&) {
 		wxMenu menu;

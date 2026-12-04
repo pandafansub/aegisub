@@ -34,7 +34,7 @@ Name: {commonprograms}\Aegisub; Filename: {app}\aegisub.exe; WorkingDir: {app}; 
 Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\aegisub.exe"; ValueType: string; ValueName: ""; ValueData: "{app}\aegisub.exe"; Flags: uninsdeletekey
 Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\aegisub.exe"; ValueType: string; ValueName: ""; ValueData: "{app}\aegisub.exe"; Flags: uninsdeletekey
 
-; The installation folder in the system PATH, for aegisub-cli; removed on uninstall (see fragment_path_code.iss)
+; Removed on uninstall (fragment_path_code.iss)
 Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Control\Session Manager\Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; Tasks: addtopath; Check: PathNeedsFolder(ExpandConstant('{app}'))
 
 [Run]

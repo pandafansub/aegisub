@@ -29,57 +29,48 @@
 namespace backup {
 DEFINE_EXCEPTION(BackupError, agi::Exception);
 
-/// Folder an item's files are relative to
 enum class Root {
 	User, ///< ?user: settings and the user's own files
 	Data  ///< ?data: the installation folder
 };
 
-/// Something that can be backed up
 struct Item {
 	std::string id;
 	Root root;
 	std::vector<std::string> paths; ///< Files or folders relative to the root
 	bool default_selected;
-	/// Aegisub keeps it in memory and writes it on exit, so restoring it takes
-	/// effect only when Aegisub is restarted
+	/// Aegisub keeps it in memory and writes it on exit
 	bool needs_restart;
-	/// Never overwrite existing files when restoring (installation folder)
 	bool merge_only;
 
 	wxString Name() const;
 };
 
-/// All items; installation folder items are left out when it is the user folder (portable)
+/// Without installation folder items when portable
 std::vector<Item> const& Items();
 
-/// Are ?user and ?data the same folder?
 bool IsPortable();
 
-/// Total size and number of files of an item
 struct ItemSize {
 	size_t files = 0;
 	uintmax_t bytes = 0;
 };
 ItemSize SizeOf(Item const& item);
 
-/// Write the given items to a zip file
 /// @param progress Called with (files done, total files); returns false to cancel
 /// @return false if cancelled
 bool Create(agi::fs::path const& zip, std::vector<Item const *> const& items,
 	std::function<bool (size_t, size_t)> const& progress = nullptr);
 
-/// An item found in a backup, and where it would be restored
 struct ArchiveItem {
 	Item const *item;
 	size_t files = 0;
 	uintmax_t bytes = 0;
 	agi::fs::path destination; ///< Folder the item's paths are restored relative to
 	bool fallback = false;     ///< Installation folder item going to the user folder
-	bool writable = true;      ///< Can the destination be written to?
+	bool writable = true;
 };
 
-/// What a backup contains
 struct ArchiveInfo {
 	std::string version;
 	std::string platform;
@@ -88,12 +79,9 @@ struct ArchiveInfo {
 	std::vector<ArchiveItem> items;
 };
 
-/// Check that a file is a backup that can be restored here
 /// @throws BackupError with the reason it cannot
 ArchiveInfo Inspect(agi::fs::path const& zip);
 
-/// Restore the given items of a backup inspected with Inspect
-///
 /// Files Aegisub keeps in memory are applied when it exits (or, if it does
 /// not exit normally, when it next starts), the others immediately.
 /// @param overwrite Replace existing files (except for merge-only items)
@@ -101,13 +89,11 @@ ArchiveInfo Inspect(agi::fs::path const& zip);
 size_t Restore(agi::fs::path const& zip, ArchiveInfo const& info,
 	std::vector<std::string> const& ids, bool overwrite);
 
-/// Is a restore waiting to be applied?
 bool HasPending();
 
-/// Apply a pending restore found in the given user folder
 void ApplyPending(agi::fs::path const& user_dir);
 
-/// Ask for Aegisub to be started again once it has exited
+/// Start Aegisub again once it has exited
 void RequestRestart(bool restart);
 bool RestartRequested();
 }

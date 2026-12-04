@@ -1,6 +1,5 @@
 subdir('libresrc')
 
-# Windows resources, linked into the executables only
 aegisub_res = []
 
 aegisub_src = files(

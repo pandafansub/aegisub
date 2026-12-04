@@ -137,7 +137,6 @@ Common options:
 Settings, scripts and the Python environment are those of Aegisub. Run "aegisub-cli macros <file>" to see macro names.
 )";
 
-/// Exit codes
 enum {
 	EXIT_OK = 0,
 	EXIT_FAILED = 1, ///< Something went wrong while doing the work
@@ -180,7 +179,7 @@ Args Parse(std::vector<std::string> const& argv) {
 		std::string value;
 		bool has_value = false;
 
-		// --name=value (for --set=NAME=VALUE, the value is NAME=VALUE)
+		// --set=NAME=VALUE gives the value NAME=VALUE
 		if (arg.compare(0, 2, "--") == 0) {
 			auto eq = arg.find('=');
 			if (eq != std::string::npos) {
@@ -280,10 +279,9 @@ std::string Lower(std::string const& s) {
 	return boost::to_lower_copy(s);
 }
 
-/// Settings and everything else Aegisub sets up when it starts, without the GUI
 void Initialize() {
 	{
-		// The same UTF-8 locale handling as AegisubApp::OnInit
+		// As in AegisubApp::OnInit
 		auto locale = boost::locale::generator().generate("");
 		using codecvt = std::codecvt<wchar_t, char, std::mbstate_t>;
 		int result = std::codecvt_base::error;
@@ -310,7 +308,7 @@ void Initialize() {
 
 	// The settings are read but never written: Aegisub itself may be running
 #ifdef _WIN32
-	// Portable installation: settings in the program folder
+	// Portable installation
 	auto conf_local = config::path->Decode("?data/config.json");
 	if (agi::fs::FileExists(conf_local)) {
 		config::opt = new agi::Options(conf_local, GET_DEFAULT_CONFIG(default_config), agi::Options::FLUSH_SKIP);
@@ -331,11 +329,10 @@ void Initialize() {
 
 	setlocale(LC_NUMERIC, "C");
 
-	// Recent files lists are not touched either
+	// Not the user's recent files either
 	config::mru = new agi::MRUManager(config::path->Decode("?temp/aegisub-cli-mru.json"), GET_DEFAULT_CONFIG(default_mru), config::opt);
 
 	cmd::init_builtin_commands();
-	// Video providers render subtitles with libass
 	libass::CacheFonts();
 	Automation4::ScriptFactory::Register(agi::make_unique<Automation4::LuaScriptFactory>());
 
@@ -354,8 +351,8 @@ void Shutdown() {
 	catch (...) { }
 }
 
-/// Closes audio and video before the rest, as the main window does: their
-/// background work reports to controllers destroyed first
+/// Audio and video first, as FrameMain does: their background work reports to
+/// controllers destroyed before them
 struct ContextDeleter {
 	void operator()(agi::Context *c) const {
 		c->project->CloseAudio();
@@ -366,7 +363,6 @@ struct ContextDeleter {
 };
 using ContextPtr = std::unique_ptr<agi::Context, ContextDeleter>;
 
-/// A project with the subtitles and the video and other files given
 ContextPtr OpenProject(Args const& args, std::string const& subtitles) {
 	ContextPtr c(new agi::Context);
 
@@ -409,7 +405,6 @@ ContextPtr OpenProject(Args const& args, std::string const& subtitles) {
 	return c;
 }
 
-/// Select the lines given with --lines and --active (all lines by default)
 void SelectLines(agi::Context *c, Args const& args) {
 	auto wanted = ParseLines(args.lines);
 	Selection selection;
@@ -433,7 +428,7 @@ void SelectLines(agi::Context *c, Args const& args) {
 	c->selectionController->SetSelectionAndActive(std::move(selection), active);
 }
 
-/// Macros: command name -> what the Automation menu shows
+/// Command name -> what the Automation menu shows
 std::vector<std::pair<std::string, std::string>> Macros(agi::Context *c) {
 	std::vector<std::pair<std::string, std::string>> macros;
 	for (auto const& name : cmd::get_registered_commands()) {
@@ -469,7 +464,6 @@ int RunMacro(Args const& args) {
 	if (!c) return EXIT_FAILED;
 	SelectLines(c.get(), args);
 
-	// By what the Automation menu shows, case insensitively, or by command name
 	auto wanted = Lower(args.positional[1]);
 	std::string command;
 	std::vector<std::string> similar;
@@ -609,8 +603,7 @@ int Fonts(Args const& args) {
 	auto c = OpenProject(args, args.positional[0]);
 	if (!c) return EXIT_FAILED;
 
-	// The collector reports in pieces; print whole lines. Problems always,
-	// the rest when verbose.
+	// The collector reports in pieces; print whole lines
 	bool problems = false;
 	std::string pending;
 	int pending_level = 0;
@@ -680,7 +673,6 @@ int Fonts(Args const& args) {
 		headless::Info(agi::format("Saved %d fonts to %s", (int)names.size(), zip.string()));
 	}
 
-	// Missing fonts or glyphs make it a failure, for use in checks
 	return problems ? EXIT_FAILED : EXIT_OK;
 }
 
@@ -717,7 +709,6 @@ int Vocals(Args const& args) {
 	return EXIT_OK;
 }
 
-/// Items from --only/--all, or the ones Aegisub selects by default
 std::vector<backup::Item const *> ChosenItems(Args const& args, std::vector<std::string> const& available) {
 	std::vector<backup::Item const *> items;
 	if (!args.only.empty()) {
@@ -812,7 +803,6 @@ int Restore(Args const& args) {
 	if (!agi::fs::FileExists(zip))
 		throw UsageError{"file not found: " + args.positional[0]};
 
-	// Checked before anything is changed
 	auto info = backup::Inspect(zip);
 	std::vector<std::string> available;
 	for (auto const& item : info.items) {
@@ -833,7 +823,6 @@ int Restore(Args const& args) {
 	if (!info.same_platform)
 		headless::Info("warning: the backup was made on " + info.platform + "; folder paths in the preferences may not exist here");
 
-	// Everything in the backup that can be restored, unless --only
 	Args chosen = args;
 	chosen.all = true;
 	std::vector<std::string> ids;
@@ -857,7 +846,7 @@ int Restore(Args const& args) {
 	}
 
 	backup::Restore(zip, info, ids, !args.no_overwrite);
-	// Aegisub applies these when it exits; here that is now
+	// Aegisub applies these on exit
 	backup::ApplyPending(config::path->Decode("?user"));
 	headless::Info("Restored " + zip.string());
 
@@ -901,8 +890,6 @@ int Run(Args const& args) {
 }
 
 #ifdef __WXMAC__
-/// On macOS the GUI toolkit is started, without showing anything, as
-/// text_extents needs it there
 class CliGuiApp final : public wxApp {
 	bool OnInit() override { return true; }
 };
@@ -914,9 +901,8 @@ class CliConsoleApp final : public wxAppConsole {
 
 bool StartWx(int& argc, char **argv) {
 #ifdef __WXMAC__
-	// Only macOS measures text (text_extents) with the GUI toolkit
+	// text_extents needs the GUI toolkit on macOS
 	{
-		// A failure is not worth a message: the console app is the fallback
 		wxLogNull no_log;
 		wxApp::SetInstance(new CliGuiApp);
 		if (wxEntryStart(argc, argv)) {
@@ -932,7 +918,6 @@ bool StartWx(int& argc, char **argv) {
 }
 
 int main(int argc, char **argv) {
-	// Answered before starting wxWidgets, which may start the GUI toolkit
 	if (argc == 2) {
 		std::string arg = argv[1];
 		if (arg == "--version") {
@@ -955,13 +940,9 @@ int main(int argc, char **argv) {
 	wxTheApp->SetAppName("aegisub");
 #endif
 
-	// Messages logged with wxLog go to stderr, not to message boxes (the GUI
-	// toolkit may have been started)
 	delete wxLog::SetActiveTarget(new wxLogStderr);
 
-	// The arguments as UTF-8: Windows gives them to wxWidgets as UTF-16;
-	// elsewhere they already are, and converting them with the C locale
-	// would garble them
+	// Elsewhere they are UTF-8 already; converting them with the C locale garbles them
 	std::vector<std::string> argv_utf8;
 	for (int i = 1; i < argc; ++i) {
 #ifdef _WIN32

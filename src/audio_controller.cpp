@@ -99,7 +99,6 @@ void AudioController::OnAudioPlayerChanged()
 	Stop();
 	player.reset();
 
-	// Nothing is played without a GUI
 	if (headless::Enabled())
 		return;
 

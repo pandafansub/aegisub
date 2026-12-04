@@ -44,8 +44,7 @@ if test x$git_version_str != x; then
 else
   git_branch="$(git symbolic-ref HEAD 2> /dev/null)" || git_branch="(unnamed branch)"
   git_branch="${git_branch##refs/heads/}"
-  # Branches such as feature/x would put a slash in file names (installer,
-  # dmg) and break the sed script of the macOS bundle
+  # No slashes: file names, and the sed script of the macOS bundle
   git_branch="$(echo "$git_branch" | tr '/' '-')"
   git_hash=$(git rev-parse --short HEAD)
 

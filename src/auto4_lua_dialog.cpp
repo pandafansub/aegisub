@@ -533,7 +533,6 @@ namespace Automation4 {
 	std::string LuaDialog::AnswerHeadless() {
 		auto const& answers = headless::GetAnswers();
 
-		// Describe the dialog so the names to answer with can be found
 		if (headless::GetVerbosity() == headless::Verbosity::Verbose) {
 			std::string text = "dialog:";
 			for (auto& control : controls) {
@@ -552,7 +551,6 @@ namespace Automation4 {
 			auto control = boost::find_if(controls, [&](std::unique_ptr<LuaDialogControl> const& c) {
 				return c->name == answer.first;
 			});
-			// The same answers are given to every dialog, which may not have all of them
 			if (control == end(controls)) continue;
 			if (!(*control)->CanSerialiseValue())
 				return "dialog control '" + answer.first + "' cannot be set";
@@ -581,7 +579,6 @@ namespace Automation4 {
 		}
 
 		if (answers.button.empty()) {
-			// The default button: OK, or the first one
 			button_pushed = 0;
 			for (size_t i = 0; i < buttons.size(); ++i) {
 				if (buttons[i].first == wxID_OK || buttons[i].first == wxID_YES || buttons[i].first == wxID_SAVE) {

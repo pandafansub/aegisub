@@ -83,8 +83,7 @@ namespace config {
 	Automation4::AutoloadScriptManager *global_scripts;
 }
 
-// main()/WinMain() is in gui_main.cpp, so that aegisub-cli can share
-// everything else with its own entry point
+// main() is in gui_main.cpp: aegisub-cli has its own
 wxIMPLEMENT_APP_NO_MAIN(AegisubApp);
 
 static const char *LastStartupState = nullptr;
@@ -198,8 +197,7 @@ bool AegisubApp::OnInit() {
 	agi::log::log->Subscribe(agi::make_unique<agi::log::EmitSTDOUT>());
 #endif
 
-	// A restore that was not applied when Aegisub last exited. The portable
-	// user folder is ?data, which is only decided below, so check both.
+	// The portable user folder (?data) is only decided below
 	backup::ApplyPending(config::path->Decode("?user"));
 	backup::ApplyPending(config::path->Decode("?data"));
 
@@ -245,7 +243,7 @@ bool AegisubApp::OnInit() {
 		wxMessageBox("Configuration file is invalid. Error reported:\n" + to_wx(err.GetMessage()), "Error");
 	}
 
-	// The AI tools had their own Python setting; there is one for everything now
+	// Former setting of the AI tools
 	if (!OPT_GET("Tool/AI/Python")->GetString().empty()) {
 		if (OPT_GET("Automation/Python Interpreter")->GetString().empty())
 			OPT_SET("Automation/Python Interpreter")->SetString(OPT_GET("Tool/AI/Python")->GetString());
@@ -409,7 +407,7 @@ int AegisubApp::OnExit() {
 
 	delete config::global_scripts;
 
-	// Now that the settings have been written, apply a restored backup over them
+	// After the settings have been written
 	backup::ApplyPending(config::path->Decode("?user"));
 	if (backup::RestartRequested())
 		RestartAegisub();

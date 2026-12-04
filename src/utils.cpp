@@ -100,7 +100,7 @@ int SmallestPowerOf2(int x) {
 
 #ifndef __WXMAC__
 void RestartAegisub() {
-	// Null once Aegisub has started exiting and written its settings
+	// Null while Aegisub exits
 	if (config::opt)
 		config::opt->Flush();
 

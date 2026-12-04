@@ -103,7 +103,6 @@ namespace Automation4 {
 	class ProgressSink;
 
 	class BackgroundScriptRunner {
-		/// Null without a GUI
 		std::unique_ptr<DialogProgress> impl;
 		std::string title;
 

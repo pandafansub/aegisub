@@ -46,7 +46,7 @@ std::mutex mutex;
 FT_Library library = nullptr;
 std::map<std::tuple<std::string, bool, bool>, std::unique_ptr<CachedFont>> fonts;
 
-/// The file fontconfig picks for a family, or a substitute as GDI would
+/// A substitute if the family is missing, as GDI does
 bool FindFont(std::string const& family, bool bold, bool italic, std::string *file, int *index) {
 	FcPattern *pattern = FcPatternCreate();
 	FcPatternAddString(pattern, FC_FAMILY, reinterpret_cast<const FcChar8 *>(family.c_str()));
@@ -72,7 +72,7 @@ bool FindFont(std::string const& family, bool bold, bool italic, std::string *fi
 	return found;
 }
 
-/// The metrics of a font that GDI would use (see get_gdi_metrics in Pykara)
+/// GDI's metrics (as get_gdi_metrics in Pykara)
 bool ReadMetrics(std::string const& file, int index, CachedFont *font) {
 	if (!library && FT_Init_FreeType(&library))
 		return false;
@@ -134,7 +134,7 @@ CachedFont *GetFont(std::string const& family, bool bold, bool italic) {
 	return ptr;
 }
 
-/// Sum of the advances of the shaped text, in font units
+/// In font units
 double Advance(CachedFont *font, const char *text, int length) {
 	static const hb_feature_t features[] = {
 		{HB_TAG('k','e','r','n'), 0, 0, (unsigned)-1},
@@ -170,7 +170,6 @@ bool FreeTypeTextExtents(std::string const& family, bool bold, bool italic, std:
 
 	width = 0;
 	if (spacing != 0) {
-		// One character (code point) at a time, each followed by the spacing
 		for (size_t i = 0; i < text.size(); ) {
 			size_t length = 1;
 			auto lead = static_cast<unsigned char>(text[i]);
