@@ -54,7 +54,7 @@ const char *PENDING_LIST = "pending.json";
 
 bool restart_requested = false;
 
-const char *Platform() {
+const char *CurrentPlatform() {
 #if defined(_WIN32)
 	return "windows";
 #elif defined(__APPLE__)
@@ -296,7 +296,7 @@ bool Create(agi::fs::path const& zip, std::vector<Item const *> const& items,
 	manifest["format"] = (json::Integer)FORMAT_VERSION;
 	manifest["application"] = std::string("Aegisub");
 	manifest["version"] = std::string(GetAegisubLongVersionString());
-	manifest["platform"] = std::string(Platform());
+	manifest["platform"] = std::string(CurrentPlatform());
 	manifest["created"] = std::string(wxDateTime::Now().FormatISOCombined(' ').utf8_str());
 	manifest["items"] = std::move(ids);
 	std::ostringstream manifest_text;
@@ -404,7 +404,7 @@ ArchiveInfo Inspect(agi::fs::path const& zip) {
 	if (found.empty())
 		throw BackupError(_("The backup has nothing that can be restored here.").utf8_str().data());
 
-	info.same_platform = info.platform == Platform();
+	info.same_platform = info.platform == CurrentPlatform();
 
 	auto user = RootDir(Root::User);
 	bool user_writable = Writable(user);
