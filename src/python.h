@@ -20,8 +20,19 @@ namespace python {
 /// The interpreter shipped with the Windows installer; empty if there is none
 agi::fs::path BundledInterpreter();
 
-/// The interpreter automation scripts run: the "Automation/Python Interpreter"
-/// option if set, else python from PATH, else the bundled one.
-/// Empty if none was found.
+/// The interpreter of a Python environment: a virtual environment, conda
+/// environment or installation folder, or the interpreter itself.
+/// Empty if the folder has none.
+agi::fs::path ResolveInterpreter(agi::fs::path const& path);
+
+/// The interpreter of the environment set in Preferences > Automation
+/// ("Automation/Python Interpreter"); empty if none is set
+agi::fs::path ConfiguredInterpreter();
+
+/// python from PATH, else the bundled interpreter; empty if neither was found
+agi::fs::path DefaultInterpreter();
+
+/// The interpreter automation scripts run: the configured one if set, else
+/// python from PATH, else the bundled one. Empty if none was found.
 agi::fs::path ScriptInterpreter();
 }

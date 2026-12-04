@@ -243,6 +243,13 @@ bool AegisubApp::OnInit() {
 		wxMessageBox("Configuration file is invalid. Error reported:\n" + to_wx(err.GetMessage()), "Error");
 	}
 
+	// The AI tools had their own Python setting; there is one for everything now
+	if (!OPT_GET("Tool/AI/Python")->GetString().empty()) {
+		if (OPT_GET("Automation/Python Interpreter")->GetString().empty())
+			OPT_SET("Automation/Python Interpreter")->SetString(OPT_GET("Tool/AI/Python")->GetString());
+		OPT_SET("Tool/AI/Python")->SetString("");
+	}
+
 #ifdef _WIN32
 	StartupLog("Load installer configuration");
 	if (OPT_GET("App/First Start")->GetBool()) {

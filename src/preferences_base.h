@@ -49,6 +49,8 @@ public:
 	void OptionChoice(wxFlexGridSizer *flex, const wxString &name, const wxArrayString &choices, const char *opt_name);
 	void OptionBrowse(wxFlexGridSizer *flex, const wxString &name, const char *opt_name, wxControl *enabler = nullptr, bool do_enable = false);
 	void OptionBrowseFile(wxFlexGridSizer *flex, const wxString &name, const char *opt_name, const wxString &wildcard);
+	/// A Python environment folder or interpreter, showing the interpreter it resolves to
+	void OptionBrowsePython(wxFlexGridSizer *flex, const wxString &name, const char *opt_name, const wxString &wildcard);
 	void OptionFont(wxSizer *sizer, std::string opt_prefix);
 
 	/// Enable ctrl only when cbx is checked

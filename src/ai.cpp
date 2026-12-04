@@ -124,19 +124,16 @@ agi::fs::path Setup(std::string const& feature, agi::ProgressSink *ps) {
 	// The user's own installation, or a virtual environment managed by Aegisub
 	// based on the bundled interpreter (the packages need a Python version
 	// they have wheels for)
-	agi::fs::path python;
-	auto configured = OPT_GET("Tool/AI/Python")->GetString();
-	if (!configured.empty()) {
-		python = config::path->Decode(configured);
+	agi::fs::path python = python::ConfiguredInterpreter();
+	if (!python.empty())
 		args.push_back("--external");
-	}
 	else {
 		python = python::BundledInterpreter();
 		if (python.empty())
 			python = python::ScriptInterpreter();
 	}
 	if (python.empty())
-		throw ai::Error("Python was not found. Reinstall Aegisub with the AI tools, or choose a Python installation in Preferences > AI.");
+		throw ai::Error("Python was not found. Reinstall Aegisub with the AI tools, or choose a Python environment in Preferences > Automation.");
 
 	auto result = RunHelper(python, args, ps);
 	if (ps->IsCancelled())

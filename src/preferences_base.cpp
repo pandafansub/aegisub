@@ -22,8 +22,10 @@
 #include "compat.h"
 #include "options.h"
 #include "preferences.h"
+#include "python.h"
 
 #include <libaegisub/exception.h>
+#include <libaegisub/fs.h>
 #include <libaegisub/path.h>
 #include <libaegisub/make_unique.h>
 
@@ -34,6 +36,7 @@
 #include <wx/filedlg.h>
 #include <wx/fontdlg.h>
 #include <wx/listctrl.h>
+#include <wx/menu.h>
 #include <wx/sizer.h>
 #include <wx/spinctrl.h>
 #include <wx/stattext.h>
@@ -256,6 +259,62 @@ void OptionPage::AddBrowse(wxFlexGridSizer *flex, const wxString &name, const ch
 			DisableIfChecked(enabler, browse);
 		}
 	}
+}
+
+void OptionPage::OptionBrowsePython(wxFlexGridSizer *flex, const wxString &name, const char *opt_name, const wxString &wildcard) {
+	parent->AddChangeableOption(opt_name);
+	const auto opt = OPT_GET(opt_name);
+
+	auto text = new wxTextCtrl(this, -1, to_wx(opt->GetString()));
+	text->SetMinSize(wxSize(240, -1));
+	text->SetToolTip(_("A virtual environment or Python installation folder (such as .venv), or the Python interpreter itself"));
+	auto status = new wxStaticText(this, -1, wxString());
+
+	auto update_status = [=] {
+		auto value = from_wx(text->GetValue());
+		if (value.empty()) {
+			auto path = python::DefaultInterpreter();
+			status->SetLabel(path.empty()
+				? _("Empty: python from PATH, which was not found")
+				: wxString::Format(_("Empty: python from PATH (%s)"), path.wstring()));
+			return;
+		}
+		auto path = config::path->Decode(value);
+		auto interpreter = python::ResolveInterpreter(path);
+		if (interpreter.empty())
+			status->SetLabel(_("This folder has no Python interpreter"));
+		else if (!agi::fs::FileExists(interpreter))
+			status->SetLabel(_("This file does not exist"));
+		else
+			status->SetLabel(wxString::Format(_("Uses %s"), interpreter.wstring()));
+	};
+	text->Bind(wxEVT_TEXT, [=](wxCommandEvent &evt) {
+		StringUpdater(opt_name, parent)(evt);
+		update_status();
+	});
+	update_status();
+
+	// File dialogs cannot pick folders, so offer both
+	auto browse = new wxButton(this, -1, _("Browse..."));
+	browse->Bind(wxEVT_BUTTON, [=](wxCommandEvent&) {
+		wxMenu menu;
+		menu.Append(1, _("Environment folder..."));
+		menu.Append(2, _("Interpreter file..."));
+		switch (browse->GetPopupMenuSelectionFromUser(menu, 0, browse->GetSize().GetHeight())) {
+			case 1: browse_button(text, wxString()); break;
+			case 2: browse_button(text, wildcard); break;
+			default: break;
+		}
+	});
+
+	auto button_sizer = new wxBoxSizer(wxHORIZONTAL);
+	button_sizer->Add(text, wxSizerFlags(1).Expand());
+	button_sizer->Add(browse, wxSizerFlags().Expand());
+	auto sizer = new wxBoxSizer(wxVERTICAL);
+	sizer->Add(button_sizer, wxSizerFlags().Expand());
+	sizer->Add(status, wxSizerFlags().Border(wxTOP, 2));
+
+	Add(flex, name, sizer);
 }
 
 void OptionPage::OptionFont(wxSizer *sizer, std::string opt_prefix) {

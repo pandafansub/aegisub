@@ -44,8 +44,10 @@ feature_12 includes is still here; see that release's notes for those features.
 
 The AI tools run in Python.
 
-- The installer includes a Python (the *Python* component), or you can point
-  *Preferences > AI* at your own.
+- They use the Python environment set in *Preferences > Automation* (a virtual environment folder
+  or an interpreter), installing into it only the packages it is missing. If none is set, they
+  use an environment managed by Aegisub, based on the Python of the installer (the *Python*
+  component).
 - On first use, each tool creates its own environment in `%AppData%\Aegisub\ai` and downloads its
   packages and models.
 - Device, models and the speech-to-text provider are set in *Preferences > AI*.
@@ -56,7 +58,7 @@ The AI tools run in Python.
   - It provides `run`, `python`, `which` and `python_path`.
   - It captures stdout and stderr separately.
   - It can be cancelled from the progress dialog.
-  - Its Python interpreter is set in *Preferences > Automation*.
+  - Its Python environment is set in *Preferences > Automation*, the same one the AI tools use.
 - **`aegisub.framerate()`** and **`aegisub.save_timecodes(path)`**: the frame rate of the open
   video (or loaded timecodes) for Lua scripts; see `automation/v4-docs/misc.txt`.
 - **Pykara Templater** comes installed as a karaoke templater, alongside the built-in one
