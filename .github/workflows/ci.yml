@@ -24,6 +24,7 @@ jobs:
     env:
       # Needed for ccache hits on files built with precompiled headers
       CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
+      MACOSX_DEPLOYMENT_TARGET: ${{ matrix.config.macos_target }}
 
     strategy:
       fail-fast: false
@@ -81,6 +82,9 @@ jobs:
             name: macOS Release,
             os: macos-15-intel,
             buildtype: release,
+            # The colour picker's screen capture (CGDisplayCreateImageForRect)
+            # is unavailable when targeting macOS 15+
+            macos_target: '11.0',
             args: -Ddefault_library=static -Dbuild_osx_bundle=true -Dlocal_boost=true -Dvapoursynth=enabled --force-fallback-for=ffms2
           }
 
