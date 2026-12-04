@@ -65,6 +65,7 @@
 #include <libaegisub/path.h>
 #include <libaegisub/util.h>
 
+#include <boost/filesystem/directory.hpp>
 #include <boost/filesystem/operations.hpp>
 #include <boost/interprocess/streams/bufferstream.hpp>
 #include <boost/locale.hpp>
