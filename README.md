@@ -57,6 +57,8 @@ The AI tools run in Python.
   - It captures stdout and stderr separately.
   - It can be cancelled from the progress dialog.
   - Its Python interpreter is set in *Preferences > Automation*.
+- **`aegisub.framerate()`** and **`aegisub.save_timecodes(path)`**: the frame rate of the open
+  video (or loaded timecodes) for Lua scripts; see `automation/v4-docs/misc.txt`.
 - **Pykara Templater** comes installed as a karaoke templater, alongside the built-in one
   ([pandafansub/pykara](https://github.com/pandafansub/pykara)).
 - **DependencyControl v0.9.1** is included in the installer, the portable zip, the AppImage and

@@ -198,6 +198,60 @@ namespace {
 		}
 	}
 
+	/// Frame rate of the open video, or of the loaded timecodes, which override it
+	int framerate(lua_State *L)
+	{
+		const agi::Context *c = get_context(L);
+		if (!c || !c->project->Timecodes().IsLoaded()) {
+			lua_pushnil(L);
+			return 1;
+		}
+
+		auto const& fps = c->project->Timecodes();
+		lua_createtable(L, 0, 5);
+		set_field(L, "fps", fps.FPS());
+		// For variable frame rates these are the average frame rate
+		set_field(L, "numerator", (double)fps.Numerator());
+		set_field(L, "denominator", (double)fps.Denominator());
+		set_field(L, "vfr", fps.IsVFR());
+		if (auto provider = c->project->VideoProvider())
+			set_field(L, "frame_count", provider->GetFrameCount());
+		return 1;
+	}
+
+	/// Write the frame rate as v2 timecodes, covering at least the video and
+	/// the optional minimum number of frames
+	int save_timecodes(lua_State *L)
+	{
+		std::string path = check_string(L, 1);
+		int length = (int)luaL_optinteger(L, 2, 0);
+
+		const agi::Context *c = get_context(L);
+		if (!c || !c->project->Timecodes().IsLoaded()) {
+			lua_pushnil(L);
+			push_value(L, "No video or timecodes are loaded");
+			return 2;
+		}
+		if (auto provider = c->project->VideoProvider())
+			length = std::max(length, provider->GetFrameCount());
+
+		try {
+			c->project->Timecodes().Save(agi::fs::path(path), length > 0 ? length : -1);
+		}
+		catch (agi::Exception const& e) {
+			lua_pushnil(L);
+			push_value(L, e.GetMessage());
+			return 2;
+		}
+		catch (std::exception const& e) {
+			lua_pushnil(L);
+			push_value(L, e.what());
+			return 2;
+		}
+		lua_pushboolean(L, 1);
+		return 1;
+	}
+
 	std::shared_ptr<VideoFrame> *check_VideoFrame(lua_State *L) {
 		auto framePtr = static_cast<std::shared_ptr<VideoFrame>*>(luaL_checkudata(L, 1, "VideoFrame"));
 		return framePtr;
@@ -643,6 +697,8 @@ namespace {
 		set_field<frame_from_ms>(L, "frame_from_ms");
 		set_field<ms_from_frame>(L, "ms_from_frame");
 		set_field<video_size>(L, "video_size");
+		set_field<framerate>(L, "framerate");
+		set_field<save_timecodes>(L, "save_timecodes");
 		set_field<get_keyframes>(L, "keyframes");
 		set_field<decode_path>(L, "decode_path");
 		set_field<cancel_script>(L, "cancel");

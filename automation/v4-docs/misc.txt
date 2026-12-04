@@ -48,3 +48,40 @@ function aegisub.set_status_bar_text(text)
 Returns: 0 values
 
 ---
+
+Getting the frame rate of the open video
+
+The frame rate of the open video, or of the loaded timecodes file, which
+overrides it. This is the frame rate used by aegisub.frame_from_ms and
+aegisub.ms_from_frame.
+
+function aegisub.framerate()
+
+Returns: nil if no video or timecodes are loaded, otherwise a table with:
+  fps (number)
+    Frames per second. For a variable frame rate, the average.
+  numerator, denominator (number)
+    The frame rate as a fraction, e.g. 24000 and 1001. For a variable frame
+    rate, the average.
+  vfr (boolean)
+    Whether the frame rate is variable.
+  frame_count (number or nil)
+    Number of frames of the open video; nil when only timecodes are loaded.
+
+---
+
+Saving the timecodes of the open video
+
+Writes the frame rate returned by aegisub.framerate() as a v2 timecodes file.
+
+function aegisub.save_timecodes(path, min_frames)
+
+@path (string)
+  File to write.
+
+@min_frames (number, optional)
+  Minimum number of frames to write. The file always covers the open video.
+
+Returns: true, or nil and an error message.
+
+---

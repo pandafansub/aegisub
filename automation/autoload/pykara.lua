@@ -9,7 +9,7 @@ local process = require "aegisub.process"
 script_name = "Pykara Templater"
 script_description = "Apply Pykara templates with the installed Python CLI"
 script_author = "Pykara"
-script_version = "0.3"
+script_version = "0.4"
 
 local DIALOG_WIDTH = 60
 local TEXTBOX_HEIGHT = 10
@@ -43,9 +43,9 @@ local function current_subtitle_path()
     return join_path(dir, name)
 end
 
-local function new_output_path()
+local function new_temp_path(suffix)
     math.randomseed(os.time())
-    local name = ("pykara-%d-%06d.ass"):format(os.time(), math.random(0, 999999))
+    local name = ("pykara-%d-%06d-%s"):format(os.time(), math.random(0, 999999), suffix)
     return join_path(aegisub.decode_path("?temp"), name)
 end
 
@@ -94,10 +94,18 @@ end
 -- Runs Pykara and returns the process result, or nil and an error message.
 -- The Python interpreter set in Preferences > Automation (e.g. a virtual
 -- environment's python) comes first; the pykara command in PATH is the fallback.
-local function run_pykara(input_path, output_path)
+local function run_pykara(input_path, output_path, extra_args)
+    local function command(...)
+        local args = {...}
+        for _, arg in ipairs(extra_args) do
+            table.insert(args, arg)
+        end
+        return args
+    end
+
     local python = process.python_path()
     if python then
-        local res, err = process.python({"-m", PYKARA_MODULE, input_path, output_path})
+        local res, err = process.python(command("-m", PYKARA_MODULE, input_path, output_path))
         if not res or res.cancelled or not missing_module(res.stderr) then
             return res, err
         end
@@ -105,7 +113,7 @@ local function run_pykara(input_path, output_path)
 
     local program = process.which("pykara")
     if program then
-        return process.run({program, input_path, output_path})
+        return process.run(command(program, input_path, output_path))
     end
 
     if python then
@@ -207,6 +215,57 @@ local function comment_source_lines(subs)
     end
 end
 
+local function has_playback_fps(subs)
+    for i = 1, #subs do
+        local line = subs[i]
+        if line.class == "info" and line.key == "PlaybackFPS" and line.value:match("%S") then
+            return true
+        end
+        if line.class == "dialogue" then
+            return false
+        end
+    end
+    return false
+end
+
+local function last_end_time(subs)
+    local last = 0
+    for i = 1, #subs do
+        local line = subs[i]
+        if line.class == "dialogue" and line.end_time > last then
+            last = line.end_time
+        end
+    end
+    return last
+end
+
+-- Frame rate arguments for Pykara's frame-by-frame templates, from the open
+-- video or loaded timecodes. PlaybackFPS in the file takes precedence, and
+-- without a frame rate Pykara falls back to the file's dummy video, if any.
+-- Returns the arguments and a file to delete afterwards, or nil and an error.
+local function framerate_args(subs)
+    if not aegisub.framerate or has_playback_fps(subs) then
+        return {}
+    end
+    local framerate = aegisub.framerate()
+    if not framerate then
+        return {}
+    end
+
+    if not framerate.vfr then
+        return {"--fps", ("%d/%d"):format(framerate.numerator, framerate.denominator)}
+    end
+
+    -- Pykara requires the timecodes to cover every line
+    local min_frames = (aegisub.frame_from_ms(last_end_time(subs)) or 0) + 2
+    local path = new_temp_path("timecodes.txt")
+    local ok, err = aegisub.save_timecodes(path, min_frames)
+    if not ok then
+        return nil, "Could not write the video's timecodes: " .. tostring(err)
+    end
+    return {"--timecodes", path}, path
+end
+
 local function apply_template(subs)
     local input_path = current_subtitle_path()
     if not input_path then
@@ -217,10 +276,19 @@ local function apply_template(subs)
     aegisub.progress.title("Pykara")
     aegisub.progress.task("Running Pykara...")
 
-    local output_path = new_output_path()
-    local res, err = run_pykara(input_path, output_path)
+    local extra_args, temp_file = framerate_args(subs)
+    if not extra_args then
+        show_text(temp_file)
+        return
+    end
+
+    local output_path = new_temp_path("output.ass")
+    local res, err = run_pykara(input_path, output_path, extra_args)
     local content = read_file(output_path)
     os.remove(output_path)
+    if temp_file then
+        os.remove(temp_file)
+    end
 
     if not res then
         show_text(err)
