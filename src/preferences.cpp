@@ -409,9 +409,6 @@ void AI(wxTreebook *book, Preferences *parent) {
 	p->OptionAdd(speech, _("Google: location"), "Tool/AI/Speech/Google/Location");
 	p->OptionAdd(speech, _("Google: model"), "Tool/AI/Speech/Google/Model");
 
-	auto note = new wxStaticText(p, wxID_ANY, _("The first use of an AI tool downloads what it needs into the AI folder of Aegisub's user data. The .onnx (MDX-Net) models are light: about 300 MB in total, and they run on any GPU through DirectML on Windows. The Roformer models separate better but need PyTorch, about 3 GB more, and an NVIDIA GPU to be fast. Whisper transcribes for free on your computer (an NVIDIA GPU makes it much faster); Google Cloud is paid and needs a service account key. The AI tools use the Python environment set in Preferences > Automation, installing into it only the packages it is missing; if none is set, they use an environment managed by Aegisub."));
-	note->Wrap(400);
-	p->sizer->Add(note, wxSizerFlags().Border());
 
 	p->SetSizerAndFit(p->sizer);
 }
