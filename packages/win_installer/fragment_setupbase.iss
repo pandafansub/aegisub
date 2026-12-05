@@ -20,6 +20,8 @@ AllowNoIcons=true
 OutputDir={#BUILD_ROOT}
 Compression=lzma/ultra64
 SolidCompression=true
+; Large enough to cover aegisub.exe, so aegisub-cli.exe compresses against it
+LZMADictionarySize=131072
 MinVersion=6.1sp1
 ShowLanguageDialog=yes
 LanguageDetectionMethod=none
