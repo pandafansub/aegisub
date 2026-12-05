@@ -184,6 +184,12 @@ else
         ]
     elif host_machine.system() == 'darwin'
         deps += dependency('libpng')
+    else
+        # Meson drops these from the static wxmono's link arguments
+        deps += dependency('gtk+-3.0')
+        foreach name: ['egl', 'wayland-egl', 'wayland-client']
+            deps += dependency(name, required: false)
+        endforeach
     endif
 
     if host_machine.system() == 'windows'
