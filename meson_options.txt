@@ -18,6 +18,7 @@ option('csri', type: 'feature', description: 'CSRI support')
 
 option('system_luajit', type: 'boolean', value: false, description: 'Force using system luajit')
 option('local_boost', type: 'boolean', value: false, description: 'Force using locally compiled Boost')
+option('local_wx', type: 'boolean', value: false, description: 'Force using locally compiled wxWidgets (subprojects/wxWidgets.wrap)')
 
 option('wx_version', type: 'string', value: '3.0.0', description: 'The minimum wxWidgets version to use')
 

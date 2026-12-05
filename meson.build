@@ -134,9 +134,13 @@ wx_minver = '>=' + get_option('wx_version')
 if host_machine.system() == 'darwin'
     wx_minver = '>=3.1.0'
 endif
-wx_dep = dependency('wxWidgets', version: wx_minver,
-                    required: false,
-                    modules: ['std', 'stc', 'gl'])
+if get_option('local_wx')
+    wx_dep = dependency('', required: false)
+else
+    wx_dep = dependency('wxWidgets', version: wx_minver,
+                        required: false,
+                        modules: ['std', 'stc', 'gl'])
+endif
 
 if wx_dep.found()
     deps += wx_dep
@@ -169,23 +173,14 @@ else
         opt_var.add_cmake_defines({'wxUSE_LIBPNG': 'sys'})
     endif
 
-    if get_option('wx_version').version_compare('>=3.3.0')
-        wx = cmake.subproject('wxWidgets-master', options: opt_var)
-    else
-        wx = cmake.subproject('wxWidgets', options: opt_var)
-    endif
+    wx = cmake.subproject('wxWidgets', options: opt_var)
 
     deps += [
         wx.dependency('wxmono'),
         wx.dependency('wxregex'),
-        wx.dependency('wxscintilla')
+        wx.dependency('wxscintilla'),
+        wx.dependency('wxlexilla')
     ]
-
-    if get_option('wx_version').version_compare('>=3.3.0')
-        deps += [
-            wx.dependency('wxlexilla')
-        ]
-    endif
 
     if host_machine.system() == 'windows'
         deps += [

@@ -35,6 +35,7 @@ jobs:
             buildtype: release
             args: >-
               -Ddefault_library=static 
+              -Dlocal_wx=true
               --force-fallback-for=zlib,harfbuzz,freetype2,fribidi,libpng,hunspell 
               -Dfreetype2:harfbuzz=disabled 
               -Dharfbuzz:freetype=disabled 
@@ -72,6 +73,7 @@ jobs:
               --prefix=/usr
               -Dbuild_appimage=true
               -Ddefault_library=static
+              -Dlocal_wx=true
               --force-fallback-for=ffms2,hunspell
               -Dffmpeg:libdav1d=enabled
               -Davisynth=enabled
@@ -83,7 +85,7 @@ jobs:
             buildtype: release,
             # CGDisplayCreateImageForRect (colour picker) is unavailable from macOS 15
             macos_target: '11.0',
-            args: -Ddefault_library=static -Dbuild_osx_bundle=true -Dlocal_boost=true -Dvapoursynth=enabled --force-fallback-for=ffms2,hunspell
+            args: -Ddefault_library=static -Dbuild_osx_bundle=true -Dlocal_boost=true -Dlocal_wx=true -Dvapoursynth=enabled --force-fallback-for=ffms2,hunspell
           }
 
     steps:
@@ -139,9 +141,9 @@ jobs:
         if: startsWith(matrix.config.os, 'ubuntu-')
         run: |
           sudo apt-get update
-          # wxWidgets 3.2 from Ubuntu 24.04 on, 3.0 before
+          # The AppImage builds wxWidgets from subprojects/wxWidgets.wrap
           wx=libwxgtk3.2-dev
-          apt-cache show $wx > /dev/null 2>&1 || wx=libwxgtk3.0-gtk3-dev
+          [ "${{ matrix.config.appimage }}" = true ] && wx="libgtk-3-dev libegl-dev libglu1-mesa-dev"
           sudo apt-get install ninja-build build-essential libx11-dev $wx libfreetype6-dev pkg-config libfontconfig1-dev libass-dev libasound2-dev libffms2-dev intltool libboost-all-dev libuchardet-dev libpulse-dev libopenal-dev libxxhash-dev nasm
 
       - name: Setup compiler cache
