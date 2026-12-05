@@ -145,10 +145,6 @@ endif
 if wx_dep.found()
     deps += wx_dep
 else
-    build_shared = true
-    if get_option('default_library') == 'static'
-        build_shared = false
-    endif
     build_type = 'Release'
     if get_option('buildtype') == 'debug'
         build_type = 'Debug'
@@ -159,7 +155,7 @@ else
     opt_var.add_cmake_defines({
         'wxBUILD_INSTALL': false,
         'wxBUILD_PRECOMP': 'OFF',       # otherwise breaks project generation w/ meson
-        'wxBUILD_SHARED': build_shared,
+        'wxBUILD_SHARED': false,        # not installed: linked into the executables
 
         'wxUSE_WEBVIEW': false,         # breaks build on linux
         'wxUSE_REGEX': 'builtin',

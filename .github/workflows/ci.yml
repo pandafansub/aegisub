@@ -62,7 +62,7 @@ jobs:
             os: ubuntu-latest,
             buildtype: release,
             deb: true,
-            args: --prefix=/usr --force-fallback-for=hunspell
+            args: --prefix=/usr -Dlocal_wx=true --force-fallback-for=hunspell
           }
           - name: Ubuntu AppImage
             os: ubuntu-22.04
@@ -141,10 +141,8 @@ jobs:
         if: startsWith(matrix.config.os, 'ubuntu-')
         run: |
           sudo apt-get update
-          # The AppImage builds wxWidgets from subprojects/wxWidgets.wrap
-          wx=libwxgtk3.2-dev
-          [ "${{ matrix.config.appimage }}" = true ] && wx="libgtk-3-dev libegl-dev libglu1-mesa-dev"
-          sudo apt-get install ninja-build build-essential libx11-dev $wx libfreetype6-dev pkg-config libfontconfig1-dev libass-dev libasound2-dev libffms2-dev intltool libboost-all-dev libuchardet-dev libpulse-dev libopenal-dev libxxhash-dev nasm
+          # wxWidgets is built from subprojects/wxWidgets.wrap
+          sudo apt-get install ninja-build build-essential libx11-dev libgtk-3-dev libegl-dev libglu1-mesa-dev libfreetype6-dev pkg-config libfontconfig1-dev libass-dev libasound2-dev libffms2-dev intltool libboost-all-dev libuchardet-dev libpulse-dev libopenal-dev libxxhash-dev nasm
 
       - name: Setup compiler cache
         uses: hendrikmuhs/ccache-action@v1.2
