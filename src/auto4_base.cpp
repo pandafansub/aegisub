@@ -29,6 +29,11 @@
 
 #include "auto4_base.h"
 
+#include "headless.h"
+#ifdef WITH_FONTCONFIG
+#include "text_extents_freetype.h"
+#endif
+
 #include "ass_file.h"
 #include "ass_style.h"
 #include "compat.h"
@@ -119,7 +124,10 @@ namespace Automation4 {
 		DeleteObject(font);
 		DeleteObject(dc);
 
-#else // not WIN32
+#elif defined(WITH_FONTCONFIG)
+		if (!FreeTypeTextExtents(style->font, style->bold, style->italic, text, fontsize, spacing, width, height, descent, extlead))
+			return false;
+#else // macOS
 		wxMemoryDC thedc;
 
 		// fix fontsize to be 72 DPI
@@ -223,8 +231,10 @@ namespace Automation4 {
 	}
 
 	BackgroundScriptRunner::BackgroundScriptRunner(wxWindow *parent, std::string const& title)
-	: impl(new DialogProgress(parent, to_wx(title)))
+	: title(title)
 	{
+		if (!headless::Enabled())
+			impl.reset(new DialogProgress(parent, to_wx(title)));
 	}
 
 	BackgroundScriptRunner::~BackgroundScriptRunner()
@@ -233,10 +243,14 @@ namespace Automation4 {
 
 	void BackgroundScriptRunner::Run(std::function<void (ProgressSink*)> task)
 	{
-		impl->Run([&](agi::ProgressSink *ps) {
+		auto run = [&](agi::ProgressSink *ps) {
 			ProgressSink aps(ps, this);
 			task(&aps);
-		});
+		};
+		if (impl)
+			impl->Run(run);
+		else
+			headless::Run(title, run);
 	}
 
 	wxWindow *BackgroundScriptRunner::GetParentWindow() const
@@ -246,7 +260,7 @@ namespace Automation4 {
 
 	std::string BackgroundScriptRunner::GetTitle() const
 	{
-		return from_wx(impl->GetTitle());
+		return impl ? from_wx(impl->GetTitle()) : title;
 	}
 
 	// Script

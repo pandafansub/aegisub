@@ -43,8 +43,16 @@ if (Test-Path $gitVersionHeaderPath) {
   }
 }
 
-$gitRevision = $lastSvnRevision + ((git -C $repositoryRootPath log --pretty=oneline "$($lastSvnHash)..HEAD" 2>$null | Measure-Object).Count)
+git -C $repositoryRootPath cat-file -e "$($lastSvnHash)^{commit}" 2>$null
+if ($LASTEXITCODE -eq 0) {
+  $gitRevision = $lastSvnRevision + [int](git -C $repositoryRootPath rev-list --count "$($lastSvnHash)..HEAD")
+} else {
+  # History that does not reach the SVN import (imported from a source archive)
+  $gitRevision = $lastSvnRevision + [int](git -C $repositoryRootPath rev-list --count HEAD)
+}
 $gitBranch = git -C $repositoryRootPath symbolic-ref --short HEAD 2>$null
+# No slashes in the installer's file name
+if ($gitBranch) { $gitBranch = $gitBranch -replace '[/\\]', '-' }
 $gitHash = git -C $repositoryRootPath rev-parse --short HEAD 2>$null
 $gitVersionString = $gitRevision, $gitBranch, $gitHash -join '-'
 $exactGitTag = git -C $repositoryRootPath describe --exact-match --tags 2>$null
@@ -67,6 +75,13 @@ if ($exactGitTag -match $semVerMatch) {
       break;
     }
   }
+}
+
+if (!$version.ContainsKey('INSTALLER_VERSION')) {
+  # No version tag in the history, as version.sh does
+  $version['TAGGED_RELEASE'] = $false
+  $version['RESOURCE_BASE_VERSION'] = @('0', '0', '0')
+  $version['INSTALLER_VERSION'] = '0.0.0'
 }
 
 $version['BUILD_GIT_VERSION_NUMBER'] = $gitRevision

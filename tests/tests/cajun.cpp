@@ -178,6 +178,24 @@ TEST(lagi_cajun, Read) {
 	EXPECT_NO_THROW(static_cast<json::Null>(obj["Null"]));
 }
 
+TEST(lagi_cajun, ReadUnicodeEscapes) {
+	json::UnknownElement root;
+	// "ação", "こんにちは" and an emoji (a surrogate pair), as Python's json.dumps writes them.
+	// Not raw strings: some compilers replace the escapes in them with the characters.
+	std::istringstream doc("[\"a\\u00e7\\u00e3o\", \"\\u3053\\u3093\\u306b\\u3061\\u306f\", \"\\ud83d\\ude00\", \"A\\u0042\"]");
+	ASSERT_NO_THROW(json::Reader::Read(root, doc));
+	json::Array& array = root;
+	EXPECT_EQ("a\xC3\xA7\xC3\xA3o", static_cast<std::string>(array[0]));
+	EXPECT_EQ("\xE3\x81\x93\xE3\x82\x93\xE3\x81\xAB\xE3\x81\xA1\xE3\x81\xAF", static_cast<std::string>(array[1]));
+	EXPECT_EQ("\xF0\x9F\x98\x80", static_cast<std::string>(array[2]));
+	EXPECT_EQ("AB", static_cast<std::string>(array[3]));
+
+	for (const char *bad : {"[\"\\u12\"]", "[\"\\u12G4\"]", "[\"\\ud83d\"]", "[\"\\ud83d\\u0041\"]", "[\"\\udc00\"]"}) {
+		std::istringstream stream(bad);
+		EXPECT_THROW(json::Reader::Read(root, stream), json::Exception) << bad;
+	}
+}
+
 TEST(lagi_cajun, Write) {
 	json::Object obj;
 	obj["Boolean"] = true;

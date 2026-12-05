@@ -71,6 +71,8 @@ struct ProjectProperties {
 	std::string timecodes_file;
 	std::string keyframes_file;
 	std::map<std::string, std::string> automation_settings;
+	/// Guide lines of the video display, e.g. "x640;y360" (see VideoDisplay)
+	std::string video_guides;
 
 	// UI State
 	double video_zoom = 0.;

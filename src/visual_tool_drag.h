@@ -37,8 +37,10 @@ class wxToolBar;
 /// @class VisualToolDrag
 /// @brief Moveable features for the positions of each visible line
 class VisualToolDrag final : public VisualTool<VisualToolDragDraggableFeature> {
-	/// The subtoolbar for the move/pos conversion button
-	wxToolBar *toolbar;
+	/// The subtoolbar for the move/pos conversion and line focus buttons
+	wxToolBar *toolbar = nullptr;
+	/// Line focus: only the selected lines get handles, and clicks never change the selection
+	const agi::OptionValue *line_focus_opt;
 	/// The feature last clicked on for the double-click handler
 	/// Equal to curFeature during drags; possibly different at all other times
 	/// nullptr if no features have been clicked on or the last clicked on one no
@@ -58,6 +60,11 @@ class VisualToolDrag final : public VisualTool<VisualToolDragDraggableFeature> {
 	void MakeFeatures(AssDialogue *diag);
 
 	void OnSelectedSetChanged();
+	void OnLineFocusChanged(agi::OptionValue const& opt);
+
+	/// Should the line get handles?
+	bool HasFeatures(AssDialogue *diag) const;
+	bool LockSelection() const override;
 
 	void OnFrameChanged() override;
 	void OnFileChanged() override;
@@ -66,6 +73,7 @@ class VisualToolDrag final : public VisualTool<VisualToolDragDraggableFeature> {
 
 	bool InitializeDrag(Feature *feature) override;
 	void UpdateDrag(Feature *feature) override;
+	bool GetTextBounds(Feature *feature, Vector2D &top_left, Vector2D &bottom_right, Vector2D &anchor) override;
 	void Draw() override;
 	void OnDoubleClick() override;
 

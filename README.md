@@ -1,177 +1,187 @@
-## arch1t3cht's Aegisub "fork"
-Download release builds [here](https://github.com/arch1t3cht/Aegisub/releases), or the latest CI builds [here](https://github.com/arch1t3cht/Aegisub/actions?query=branch%3Afeature+event%3Apush).
-
-The release page also has detailed list of all changes and new features. If you're interested in the technical details or want to compile yourself, read on.
-
-### Don't we have enough Aegisub forks already??
-We absolutely do, and I'm aware that adding another one [doesn't sound like](https://xkcd.com/927/) a [good idea on paper](https://cdn.discordapp.com/attachments/425357202963038208/1007103606421459004/unknown.png). However,
-
-- None of the existing forks are completely satisfying at the moment:
-  - [wangqr's fork](https://github.com/wangqr/Aegisub) is actively maintained, but focussing more on stability. It's missing most of the modern features.
-  - [AegisubDC](https://github.com/Ristellise/AegisubDC) has the most modern features (in particular video-panning), but is Windows-only and not actively maintained anymore.
-  - [The TypesettingTools fork](https://github.com/TypesettingTools/Aegisub) is the one that will one day become the upstream version and builds relatively effortlessly on all operating systems, but at the moment it's not moving much. It's the base for this fork, and I hope to one day merge most of these additions into it.
-- Only PR'ing the changes in here to various forks would cause even more chaos
-- ~~I try to convince myself that this isn't really a "fork" in the traditional sense - one which aims to provide extended support and stability fixes. It's a collection of new feature additions which I built myself, together with some of the most important new features floating around other forks.~~ At this point it's probably too late to still be saying this. Still, the general mission hasn't changed. This fork collects new features and critical bugfixes, but won't be putting extra time into maintenance aspects like cleanup and refactors. Partly, this is also because any big refactors would make it harder to pull these changes into upstream repositories or future forks.
-
-    While this is usually also the version of Aegisub I'm currently using, I make no promises on stability. **Don't** use this version if you're just looking for any version of Aegisub - this is mostly intended for typesetting and other advanced usage.
-
-### Issues and Pull Requests
-Please be aware that, even if this fork is currently effectively the "active Aegisub fork", I cannot promise full maintainership.
-The main purpose of this fork is collecting fixes and additions that I am sure are correct (with the goal of complicating the eventual merging of changes and additions upstream as little as possible).
-In particular, unsolicited pull requests with large additions are unlikely to get merged here. If you plan to send a large PR, feel free to contact me first to see if I'd be willing to merge it and/or have suggestions on how to implement it.
-Similarly, I cannot currently accept PRs that update or add translations to languages that I do not speak myself.
-I'm very sorry to have to limit contributions in this way, but I simply do not have the time and resources right now to act as a full maintainer.
-
-As for issues and feature requests, I'll gladly take any bug reports, but if you encounter an issue, please check first if it occurs only on my fork, or also on official Aegisub or [earlier TSTools builds](https://github.com/TypesettingTools/Aegisub/actions).
-If it wasn't introduced by my fork, I can still take a look, but I can't promise anything.
-Also, in that case, please open the issues at the relevant upstream repositories rather than here. This makes it easier to find issues with *my* additions (which have much higher priority), and keeps the issues around when my fork eventually becomes less relevant.
-
-### Organization
-Being a collection of different feature additions, this repository consists of a set of branches for different features, so that they can easily be merged into other repositories. The [`feature`](https://github.com/arch1t3cht/Aegisub/tree/feature) branch merges together all the features I deem as currently usable. Due to the structure of the repository, I will be force-pushing to this branch and some of the individual branches very frequently, so they're not ideal for basing further branches on.
-
-The `cibuilds` branch makes some CI builds of snapshots of `feature` at relevant points in time.
-
-### Branch/Feature list
-This list is for navigating the repository. Go to the [release page](https://github.com/arch1t3cht/Aegisub/releases) for a more structured changelog.
-- [`folding`](https://github.com/arch1t3cht/Aegisub/tree/folding): Add the ability to visually group and collapse lines in the subtitle grid
-- [`lua_api`](https://github.com/arch1t3cht/Aegisub/tree/lua_api): Add new functions to the Lua automation API, like controlling the selection or cursor in the text edit box
-- [`vector_clip_actions`](https://github.com/arch1t3cht/Aegisub/tree/vector_clip_actions): Make the different modes of the vector clip tool (lines, bezier curves, adding points, etc) bindable to hotkeys
-- [`color_picker_fix2`](https://github.com/arch1t3cht/Aegisub/tree/color_picker_fix2): Add an option (under "Interface") to restrict the color picker to the window, which fixes the color picker on Linux in a lot of cases.
-- [`avisynth`](https://github.com/arch1t3cht/Aegisub/tree/avisynth): Reenable Avisynth support on Windows and enable Avisynth on Linux
-- [`bestsource`](https://github.com/arch1t3cht/Aegisub/tree/bestsource): Add BestSource audio and video source. This source is slower than others by multiple orders of magnitude, but in exchange it can guarantee exact seeking.
-- [`vapoursynth`](https://github.com/arch1t3cht/Aegisub/tree/vapoursynth): Add Vapoursynth audio and video source
-- [`bugfixes`](https://github.com/arch1t3cht/Aegisub/tree/bugfixes): Various fixes necessary for compilation. Most branches are based on this.
-- [`workarounds`](https://github.com/arch1t3cht/Aegisub/tree/workarounds): Same as `bugfixes`, but these are hacky fixes that probably shouldn't be pulled without more work.
-- [`fixes`](https://github.com/arch1t3cht/Aegisub/tree/fixes): Miscellaneous bugfixes
-- [`misc`](https://github.com/arch1t3cht/Aegisub/tree/misc): Other miscellaneous additions
-- [`wangqr_gui`](https://github.com/arch1t3cht/Aegisub/tree/wangqr_gui): Merge wangqr's changes regarding the GUI. In particular, add high-DPI compatibility.
-- [`misc_dc`](https://github.com/arch1t3cht/Aegisub/tree/misc_dc): Miscellaneous changes taken from AegisubDC
-- [`xa2-ds`](https://github.com/arch1t3cht/Aegisub/tree/xa2-ds): Add XAudio2 backend and allow stereo playback for some other backends, by wangqr and Shinon.
-- [`stereo`](https://github.com/arch1t3cht/Aegisub/tree/stereo): Add multi-channel support for the other audio backends where possible.
-- [`video_panning_option`](https://github.com/arch1t3cht/Aegisub/tree/video_panning_option): Merge [moex3's video zoom and panning](https://github.com/TypesettingTools/Aegisub/pull/150), with several bugfixes and more options to control zoom behavior
-- [`spectrum-frequency-mapping`](https://github.com/arch1t3cht/Aegisub/tree/spectrum-frequency-mapping): Merge EleonoreMizo's [spectrum display improvements](https://github.com/TypesettingTools/Aegisub/pull/94), and also make Shift+Scroll vertically zoom the audio display
-- [`wangqr_time_video`](https://github.com/arch1t3cht/Aegisub/tree/wangqr_time_video): Merge wangqr's feature adding a tool for timing subtitles to changes in the video
-
-### Compilation
-If you're just looking to install Aegisub, you might want to check out the [releases page](https://github.com/arch1t3cht/Aegisub/releases) or the [CI builds](https://github.com/arch1t3cht/Aegisub/actions) first.
-
-For compilation on Windows, see the TSTools documentation below. Also check the [GitHub workflow](https://github.com/arch1t3cht/Aegisub/blob/cibuilds/.github/workflows/ci.yml) for the project arguments.
-
-On Arch Linux, there is an AUR package called [aegisub-arch1t3cht-git](https://aur.archlinux.org/packages/aegisub-arch1t3cht-git). It's not maintained by me but seems to work.
-
-On other Linux distributions or for manual compilation you can use this package or the [TSTools PKGBUILD](https://aur.archlinux.org/packages/aegisub-ttools-meson-git) as a reference, in particular for installing the necessary dependencies if you don't want to compile them yourself.
-If all dependencies are installed:
-- Install Meson
-- Clone the repository
-- In the repository, run `meson setup build --buildtype=release` for the default configuration. See below for further options.
-- `cd` to the `build` directory and run `ninja`
-- You'll get an `aegisub` binary in the `build` folder. To install it to a system-wide location, run `ninja install`. To install to `/usr` instead of `/usr/local`, pass `--prefix=/usr` when configuring or reconfiguring meson.
-- When recompiling after pulling new commits, skip the `meson setup` setup and just immediately run `ninja` from the build directory - even when the build configuration changed.
-
-#### Compilation flags
-Some features are not enabled by default. To enable them, pass `-D<feature>=enabled` with the `meson setup` command:
-
-- `-Davisynth=enabled`: Avisynth support
-- `-Dbestsource=enabled`: BestSource
-- `-Dvapoursynth=enabled`: Vapoursynth support
-
-You can also disable options that are active by default in the same way. Check the file `meson_options.txt` for all options.
-
-To change the options of an existing build directory, run `meson setup --reconfigure <new arguments>` from inside the `build` directory.
-
-### Dependencies
-Apart from the dependencies for the TSTools version, there are some additional dependencies. These are cloned and compiled from scratch if not found, but you might want to install binaries instead:
-- `xxhash`: For BestSource
-- `ffmpeg`: Becomes a direct dependency when compiling with BestSource
-- `avisynth` (or `avisynthplus`): Optional run-time dependency for the Avisynth audio/video provider
-- `vapoursynth`: Optional run-time dependency for the VapourSynth audio/video provider
-
-   The following VapourSynth plugins are used by the default scripts set in the default configuration:
-   - [`lsmas`](https://github.com/HomeOfAviSynthPlusEvolution/L-SMASH-Works): For LWLibavSource
-   - [`bs`](https://github.com/vapoursynth/bestsource): For BestSource, used for audio
-   - [`wwxd`](https://github.com/dubhater/vapoursynth-wwxd) and [`scxvid`](https://github.com/dubhater/vapoursynth-scxvid) (depending on settings): For keyframe generation
-
-
 # Aegisub
 
-For binaries and general information [see the homepage](http://www.aegisub.org).
+Panda Fansub's build of Aegisub. It is based on arch1t3cht's fork at
+[feature_12](https://github.com/arch1t3cht/Aegisub/releases/tag/feature_12), and everything
+feature_12 includes is still here; see that release's notes for those features.
 
-The bug tracker can be found at https://github.com/Aegisub/Aegisub/issues.
+Downloads for Windows, macOS and Linux are on the [Releases](https://github.com/pandafansub/aegisub/releases) page.
 
-Support is available on [Discord](https://discord.com/invite/AZaVyPr) or [IRC](irc://irc.rizon.net/aegisub).
+## What's new
 
-## Building Aegisub
+### Editing
 
-### Windows
+- **Diacritic-insensitive search**: in Find/Replace, "cafe" finds "café". Check *Match diacritics*
+  to tell them apart. Regular expressions are not affected.
+- **File open dialogs** (video, audio, keyframes, timecodes, subtitles, styles, attachments)
+  start in the open script's folder.
+
+### Video
+
+- **Rulers and guides**: the ruler button on the visual tools toolbar shows rulers in script
+  coordinates.
+  - Drag from a ruler onto the video to add a guide; drag a guide off the video to remove it.
+  - Guides are saved in the script.
+  - Their colour is set in *Preferences > Colours > Guides*.
+  - The magnet button, below the tool buttons, snaps what you drag to the guides and to the
+    edges and centre of the video. A line snaps by the edges and centre of its text, by its
+    anchor or by both (*Preferences > Video > Snap lines by*); other handles snap themselves.
+- **Drag tool**: when lines overlap, the selected line gets the click.
+  - **Line Focus** mode (button on the Drag tool's toolbar) shows handles only for the selected
+    lines.
+  - In that mode, clicking the video never changes the selection.
+- **VSync off on Windows and Linux**: removes freezes of up to ~0.6 s when using the visual tools (port of
+  [TypesettingTools/Aegisub#748](https://github.com/TypesettingTools/Aegisub/pull/748)).
+
+### Audio (AI)
+
+- **Audio > Extract Vocals** separates the vocals from the loaded audio. The result is saved as
+  `<name>.vocals.flac` next to the video and loaded.
+  - Default: lightweight MDX-Net (ONNX) models, on the GPU through DirectML.
+  - Optional: Roformer models through PyTorch (a ~3 GB download).
+- **Audio > Speech to Text** (also in the grid's context menu) transcribes the selected lines.
+  - You choose the spoken language each time, or *Automatic*.
+  - It uses the loaded audio, so it can run on the extracted vocals.
+  - **Whisper** (default): local and free, on an NVIDIA GPU (CUDA) or the CPU.
+  - **Google Cloud Speech-to-Text v2**: needs a service account key and is billed by Google.
+  - **ElevenLabs Speech to Text** (Scribe): needs an API key and is billed by ElevenLabs.
+
+The AI tools run in Aegisub's own Python 3.14: on Windows it comes with the installer, on Linux
+and macOS it is downloaded on first use.
+
+- On first use, each tool creates its own environment in the `ai` folder of the user folder
+  (`%AppData%\Aegisub` on Windows, `~/.aegisub` on Linux, `~/Library/Application Support/Aegisub`
+  on macOS) and downloads its packages and models.
+- Device, models and the speech-to-text provider are set in *Preferences > AI*.
+
+### Automation
+
+- **`aegisub.process`**: a Lua module for running programs without a shell or a console window.
+  - It provides `run`, `python`, `which` and `python_path`.
+  - It captures stdout and stderr separately.
+  - It can be cancelled from the progress dialog.
+  - `python` runs Aegisub's Python, in an environment of its own in the user folder where scripts
+    can install packages.
+- **`aegisub.framerate()`** and **`aegisub.save_timecodes(path)`**: the frame rate of the open
+  video (or loaded timecodes) for Lua scripts; see `automation/v4-docs/misc.txt`.
+- **Pykara Templater** comes installed as a karaoke templater, alongside the built-in one
+  ([pandafansub/pykara](https://github.com/pandafansub/pykara)). It installs Pykara on first use.
+- **DependencyControl v0.9.1** is included in the installer, the portable zip, the AppImage and
+  the macOS app. AppImage and macOS builds copy it into the user's automation folder on first
+  run, where it can update itself.
+
+### Command line
+
+`aegisub-cli` runs macros and converts subtitles without opening Aegisub. It uses Aegisub's
+settings, scripts and Python environment.
+
+```sh
+# List the macros that can run on a file
+aegisub-cli macros subs.ass
+
+# Run a macro and save the result to another file
+aegisub-cli run subs.ass "Apply karaoke template" -o out.ass
+
+# Run it on lines 1 to 5 only, saving over the input file
+aegisub-cli run subs.ass "Strip tags" --lines 1-5 --in-place
+
+# Answer the dialog a macro shows: fill its "prefix" field, then press "Apply"
+# (add -v to see the fields and buttons of each dialog)
+aegisub-cli run subs.ass "My Script/Add Prefix" --set prefix=">> " --button Apply -o out.ass
+
+# Other tools
+aegisub-cli convert subs.ass subs.srt          # the format follows the extension
+aegisub-cli resample subs.ass 1920x1080 -o out.ass
+aegisub-cli fonts subs.ass --zip fonts.zip     # copy the fonts the file uses
+aegisub-cli vocals episode.mkv                 # writes episode.vocals.flac
+aegisub-cli backup -o settings.zip             # settings, scripts, catalogs...
+aegisub-cli restore settings.zip
+```
+
+See `aegisub-cli --help` for the options. `aegisub-cli.exe` is installed next to `aegisub.exe` and
+is in the portable zip. It is only packaged for Windows; on Linux and macOS it is built as
+`build/aegisub-cli` but not installed.
+
+## Building on Windows
 
 Prerequisites:
 
-1. Visual Studio (Community edition of any recent version is fine)
-2. The June 2010 DirectX SDK (the final release before DirectSound was dropped)
-3. Python 3
-4. Meson
-5. CMake
-6. Powershell execution policy set to Unrestricted
+- Visual Studio 2022 or newer, or its Build Tools, with the *Desktop development with C++*
+  workload
+- Python 3, then `pip install meson ninja`
+- Git: the version is generated from the repository's history and tags
 
-There are a few optional dependencies that must be installed and on your PATH:
+For the installer only, on `PATH`:
 
-1. msgfmt, to build the translations
-2. InnoSetup, to build the regular installer
-3. 7zip, to build the regular installer
-4. Moonscript, to build the regular installer
+- [Inno Setup 6](https://jrsoftware.org/isinfo.php)
+- 7-Zip (`7z`)
+- gettext (`msgfmt`)
 
-All other dependencies are either stored in the repository or are included as submodules.
+From the *x64 Native Tools Command Prompt for VS*:
 
-Building:
+```bat
+git clone https://github.com/pandafansub/aegisub.git
+cd aegisub
 
-1. Clone Aegisub's repository: `git clone https://github.com/arch1t3cht/Aegisub.git`
-2. From the Visual Studio "x64 Native Tools Command Prompt", generate the build directory: `meson build -Ddefault_library=static` (if building for release, add `--buildtype=release`)
-3. Build with `cd build` and `ninja`
+meson setup build --buildtype=release -Ddefault_library=static -Dlocal_wx=true ^
+  --force-fallback-for=zlib,harfbuzz,freetype2,fribidi,libpng,hunspell ^
+  -Dfreetype2:harfbuzz=disabled -Dharfbuzz:freetype=disabled -Dharfbuzz:cairo=disabled ^
+  -Dharfbuzz:glib=disabled -Dharfbuzz:gobject=disabled -Dharfbuzz:tests=disabled ^
+  -Dharfbuzz:docs=disabled -Dharfbuzz:icu=disabled -Dfribidi:tests=false -Dfribidi:docs=false ^
+  -Dlibass:fontconfig=disabled -Dffmpeg:libdav1d=enabled ^
+  -Davisynth=enabled -Dbestsource=enabled -Dvapoursynth=enabled
 
-You should now have a binary: `aegisub.exe`.
-
-Installer:
-
-You can generate the installer with `ninja win-installer` after a successful build. This assumes a working internet connection and installation of the optional dependencies.
-
-You can generate the portable zip with `ninja win-portable` after a successful build.
-
-### OS X
-
-A vaguely recent version of Xcode and the corresponding command-line tools are required.
-
-For personal usage, you can use pip and homebrew to install almost all of Aegisub's dependencies:
-
-    pip3 install meson
-    brew install cmake ninja pkg-config  libass boost zlib ffms2 fftw hunspell
-    export LDFLAGS="-L/usr/local/opt/icu4c/lib"
-    export CPPFLAGS="-I/usr/local/opt/icu4c/include"
-    export PKG_CONFIG_PATH="/usr/local/opt/icu4c/lib/pkgconfig"
-
-Once the dependencies are installed, build Aegisub with `meson build && meson compile -C build`.
-
-#### Build dmg
-
-```bash
-meson build_static -Ddefault_library=static -Dbuildtype=debugoptimized -Dbuild_osx_bundle=true -Dlocal_boost=true
-meson compile -C build_static
-meson test -C build_static --verbose
-meson compile osx-bundle -C build_static
-meson compile osx-build-dmg -C build_static
+meson compile -C build -j 4
+meson test -C build "gtest main"
 ```
 
-## Updating Moonscript
+- The first setup downloads and builds every dependency, which takes a while.
+- `-j 4` avoids MSVC's C1076 out-of-memory error on incremental builds.
+- The executable is `build\aegisub.exe`.
+- `meson compile -C build win-installer` builds the installer, `build\Aegisub-<version>.exe`. It
+  downloads DependencyControl, Python, AviSynth+, VapourSynth and similar components.
+- `meson compile -C build win-portable` builds the portable version,
+  `build\aegisub-portable-64.zip`, with DependencyControl and Python. Build the installer first:
+  the portable version reuses the files it downloads.
 
-From within the Moonscript repository, run `bin/moon bin/splat.moon -l moonscript moonscript/ > bin/moonscript.lua`.
-Open the newly created `bin/moonscript.lua`, and within it make the following changes:
+## Building on Linux/macOS
 
-1. Prepend the final line of the file, `package.preload["moonscript"]()`, with a `return`, producing `return package.preload["moonscript"]()`.
-2. Within the function at `package.preload['moonscript.base']`, remove references to `moon_loader`, `insert_loader`, and `remove_loader`. This means removing their declarations, definitions, and entries in the returned table.
-3. Within the function at `package.preload['moonscript']`, remove the line `_with_0.insert_loader()`.
+These are the steps the CI uses. On Ubuntu:
 
-The file is now ready for use, to be placed in `automation/include` within the Aegisub repo.
+```sh
+sudo apt-get install ninja-build build-essential libx11-dev libgtk-3-dev libegl-dev \
+  libglu1-mesa-dev libfreetype6-dev pkg-config libfontconfig1-dev libass-dev libasound2-dev \
+  libffms2-dev intltool libboost-all-dev libuchardet-dev libpulse-dev libopenal-dev \
+  libxxhash-dev nasm
+pip install meson
+
+meson setup build --buildtype=release --prefix=/usr -Dlocal_wx=true --force-fallback-for=hunspell
+meson compile -C build
+meson test -C build "gtest main"
+```
+
+On macOS, with Homebrew:
+
+```sh
+brew install ninja libass zlib ffms2 fftw libpng pulseaudio
+pip install meson
+
+meson setup build --buildtype=release -Ddefault_library=static -Dbuild_osx_bundle=true \
+  -Dlocal_boost=true -Dlocal_wx=true -Dvapoursynth=enabled --force-fallback-for=ffms2,hunspell
+meson compile -C build
+meson compile -C build osx-bundle      # build/Aegisub.app
+meson compile -C build osx-build-dmg   # build/Aegisub-<version>.dmg
+```
+
+DependencyControl is downloaded during setup and bundled; pass `-Ddepctrl=disabled` to leave it out.
+
+The tests of the Python helpers and of `aegisub-cli` run with:
+
+```sh
+python3 -m unittest discover -s tests/python
+AEGISUB_CLI=build/aegisub-cli python3 -m unittest discover -s tests/cli
+```
 
 ## License
 
-All files in this repository are licensed under various GPL-compatible BSD-style licenses; see LICENCE and the individual source files for more information.
-The official Windows and OS X builds are GPLv2 due to including fftw3.
+The files in this repository are under GPL-compatible BSD-style licenses; see `LICENCE` and
+each source file's header. Windows builds are GPLv2 because they include fftw3.

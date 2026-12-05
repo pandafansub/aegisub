@@ -39,6 +39,9 @@ class wxWindow;
 struct lua_State;
 
 namespace Automation4 {
+	/// Open the aegisub.process module (auto4_lua_process.cpp)
+	int luaopen_process(lua_State *L);
+
 	/// @class LuaAssFile
 	/// @brief Object wrapping an AssFile object for modification through Lua
 	class LuaAssFile {
@@ -216,6 +219,9 @@ namespace Automation4 {
 		/// Push the values of the controls in this dialog onto the lua stack
 		/// in a single table
 		int LuaReadBack(lua_State *L);
+
+		/// @return An error message, or empty
+		std::string AnswerHeadless();
 
 		// ScriptDialog implementation
 		wxWindow* CreateWindow(wxWindow *parent) override;

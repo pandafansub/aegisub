@@ -10,6 +10,8 @@ Author: Terry Caton
 
 #include <boost/interprocess/streams/bufferstream.hpp>
 #include <cassert>
+#include <unicode/utf16.h>
+#include <unicode/utf8.h>
 
 /*
 
@@ -201,6 +203,19 @@ void Reader::MatchExpectedString(std::string const& sExpected, InputStream& inpu
 void Reader::MatchString(std::string& string, InputStream& inputStream) {
 	MatchExpectedString("\"", inputStream);
 
+	auto read_hex4 = [&] {
+		UChar32 code = 0;
+		for (int i = 0; i < 4; ++i) {
+			char c = inputStream.EOS() ? 0 : inputStream.Get();
+			code <<= 4;
+			if (c >= '0' && c <= '9') code |= c - '0';
+			else if (c >= 'a' && c <= 'f') code |= c - 'a' + 10;
+			else if (c >= 'A' && c <= 'F') code |= c - 'A' + 10;
+			else throw ScanException("Invalid \\u escape in string", inputStream.GetLocation());
+		}
+		return code;
+	};
+
 	while (!inputStream.EOS() && inputStream.Peek() != '"') {
 		char c = inputStream.Get();
 
@@ -216,7 +231,24 @@ void Reader::MatchString(std::string& string, InputStream& inputStream) {
 				case 'n':  string.push_back('\n'); break;
 				case 'r':  string.push_back('\r'); break;
 				case 't':  string.push_back('\t'); break;
-				case 'u':  // TODO: what do we do with this?
+				case 'u': {
+					UChar32 code = read_hex4();
+					// A character outside the BMP is a surrogate pair: \uD83D\uDE00
+					if (U16_IS_LEAD(code)) {
+						MatchExpectedString("\\u", inputStream);
+						UChar32 trail = read_hex4();
+						if (!U16_IS_TRAIL(trail))
+							throw ScanException("Invalid surrogate pair in string", inputStream.GetLocation());
+						code = U16_GET_SUPPLEMENTARY(code, trail);
+					}
+					else if (U16_IS_TRAIL(code))
+						throw ScanException("Invalid surrogate pair in string", inputStream.GetLocation());
+					char utf8[U8_MAX_LENGTH];
+					int32_t length = 0;
+					U8_APPEND_UNSAFE(utf8, length, code);
+					string.append(utf8, length);
+					break;
+				}
 				default:
 					throw ScanException(std::string("Unrecognized escape sequence found in string: \\") + c, inputStream.GetLocation());
 			}

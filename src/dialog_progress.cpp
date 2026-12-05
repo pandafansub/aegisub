@@ -32,6 +32,7 @@
 #include <wx/gauge.h>
 #include <wx/sizer.h>
 #include <wx/stattext.h>
+#include <wx/wupdlock.h>
 #include <wx/textctrl.h>
 
 #ifdef _MSC_VER
@@ -86,10 +87,17 @@ public:
 
 	void SetMessage(std::string const& msg) override {
 		Main().Async([=]{
-			dialog->text->SetLabelText(to_wx(msg));
-			dialog->text->Wrap(dialog->GetMinWidth());
-			dialog->text->CenterOnParent();
-			dialog->Fit();
+			// One repaint, and the dialog resized only when the text's height changes
+			wxWindowUpdateLocker lock(dialog);
+			auto text = dialog->text;
+			const int height = text->GetBestSize().GetHeight();
+			text->SetLabelText(to_wx(msg));
+			// wxWidgets 3.4 skips Wrap with the width it last wrapped to, even
+			// for a new label
+			text->Wrap(-1);
+			text->Wrap(dialog->GetMinWidth());
+			if (text->GetBestSize().GetHeight() != height)
+				dialog->Fit();
 			dialog->Layout();
 		});
 	}
@@ -123,7 +131,8 @@ public:
 	}
 
 	void SetIndeterminate() override {
-		Main().Async([=]{ dialog->pulse_timer.Start(1000); });
+		progress = -1;
+		Main().Async([=]{ dialog->SetIndeterminate(); });
 	}
 };
 
@@ -261,8 +270,21 @@ void DialogProgress::OnCancel(wxCommandEvent &) {
 	cancel_button->SetLabelText(_("Cancelling..."));
 }
 
+void DialogProgress::SetIndeterminate() {
+	if (pulse_timer.IsRunning()) return;
+	progress_current = progress_target = 0;
+	gauge->Pulse();
+	// wxGTK moves the bar only when pulsed
+	pulse_timer.Start(100);
+	set_taskbar_progress(-1);
+}
+
 void DialogProgress::SetProgress(int target) {
-	pulse_timer.Stop();
+	if (pulse_timer.IsRunning()) {
+		pulse_timer.Stop();
+		// Leaves the pulsing mode
+		gauge->SetValue(0);
+	}
 
 	if (target == progress_target) return;
 	using namespace std::chrono;

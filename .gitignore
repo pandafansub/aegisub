@@ -21,9 +21,11 @@ tools/repack-thes-dict.dSYM
 build*/
 subprojects/avisynth
 subprojects/bestsource/
+subprojects/libp2p/
 subprojects/boost*/
 subprojects/cairo*
 subprojects/dav1d
+subprojects/depctrl-*
 subprojects/ffmpeg
 subprojects/ffms2
 subprojects/fontconfig*
@@ -47,3 +49,5 @@ subprojects/hunspell-*
 subprojects/uchardet-*
 subprojects/vapoursynth
 subprojects/xxHash-*
+subprojects/.wraplock
+subprojects/checkasm*

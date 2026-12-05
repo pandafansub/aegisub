@@ -3,31 +3,41 @@ name: Meson CI
 on:
   push:
     branches:
-      - master
-      - feature
-      - cibuilds
+      - main
+    tags:
+      - 'v*'
   pull_request:
     branches:
-      - master
-      - feature
+      - main
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
     name: ${{ matrix.config.name }}
     runs-on: ${{ matrix.config.os }}
+    env:
+      # Needed for ccache hits on files built with precompiled headers
+      CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
+      MACOSX_DEPLOYMENT_TARGET: ${{ matrix.config.macos_target }}
 
     strategy:
       fail-fast: false
       matrix:
         config:
-          - name: Windows MSVC Release
+          - name: Windows (installer, portable)
+            id: windows
             os: windows-latest
             msvc: true
             buildtype: release
             args: >-
               -Ddefault_library=static 
-              --force-fallback-for=zlib,harfbuzz,freetype2,fribidi,libpng 
+              -Dlocal_wx=true
+              -Db_pch=false
+              --force-fallback-for=zlib,harfbuzz,freetype2,fribidi,libpng,hunspell 
               -Dfreetype2:harfbuzz=disabled 
               -Dharfbuzz:freetype=disabled 
               -Dharfbuzz:cairo=disabled 
@@ -43,47 +53,21 @@ jobs:
               -Davisynth=enabled
               -Dbestsource=enabled
               -Dvapoursynth=enabled
-          - name: Windows MSVC Release (wx master)
-            os: windows-latest
-            msvc: true
-            buildtype: release
-            args: >-
-              -Ddefault_library=static 
-              --force-fallback-for=zlib,harfbuzz,freetype2,fribidi,libpng 
-              -Dfreetype2:harfbuzz=disabled 
-              -Dharfbuzz:freetype=disabled 
-              -Dharfbuzz:cairo=disabled 
-              -Dharfbuzz:glib=disabled 
-              -Dharfbuzz:gobject=disabled
-              -Dharfbuzz:tests=disabled
-              -Dharfbuzz:docs=disabled
-              -Dharfbuzz:icu=disabled
-              -Dfribidi:tests=false
-              -Dfribidi:docs=false
-              -Dlibass:fontconfig=disabled
-              -Dffmpeg:libdav1d=enabled
-              -Davisynth=enabled
-              -Dbestsource=enabled
-              -Dvapoursynth=enabled
-              -Dwx_version='3.3.0'
           #- {
           #  name: Windows MinGW,
           #  os: windows-latest,
           #  msvc: false
           #}
           - {
-            name: Ubuntu Debug,
-            os: ubuntu-latest,
-            buildtype: debugoptimized,
-            args: ''
-          }
-          - {
-            name: Ubuntu Release,
+            name: Linux (.deb),
+            id: linux-deb,
             os: ubuntu-latest,
             buildtype: release,
-            args: ''
+            deb: true,
+            args: --prefix=/usr -Dlocal_wx=true --force-fallback-for=hunspell
           }
-          - name: Ubuntu AppImage
+          - name: Linux (AppImage)
+            id: linux-appimage
             os: ubuntu-22.04
             buildtype: release
             appimage: true
@@ -92,16 +76,20 @@ jobs:
               --prefix=/usr
               -Dbuild_appimage=true
               -Ddefault_library=static
-              --force-fallback-for=ffms2
+              -Dlocal_wx=true
+              --force-fallback-for=ffms2,hunspell
               -Dffmpeg:libdav1d=enabled
               -Davisynth=enabled
               -Dbestsource=enabled
               -Dvapoursynth=enabled
           - {
-            name: macOS Release,
-            os: macos-13,
+            name: macOS (.dmg),
+            id: macos,
+            os: macos-15-intel,
             buildtype: release,
-            args: -Ddefault_library=static -Dbuild_osx_bundle=true -Dlocal_boost=true -Dvapoursynth=enabled --force-fallback-for=ffms2
+            # CGDisplayCreateImageForRect (colour picker) is unavailable from macOS 15
+            macos_target: '11.0',
+            args: -Ddefault_library=static -Dbuild_osx_bundle=true -Dlocal_boost=true -Dlocal_wx=true -Dvapoursynth=enabled --force-fallback-for=ffms2,hunspell
           }
 
     steps:
@@ -127,14 +115,6 @@ jobs:
         run: |
           choco install ninja innosetup
 
-          $moonscripturl = "https://github.com/leafo/moonscript/releases/download/win32-v0.5.0/moonscript-187bac54ee5a7450013e9c38e005a0e671b76f45.zip"
-          mkdir moonscript
-          Invoke-WebRequest -Uri $moonscripturl -OutFile ".\moonscript\moonscript.zip"
-          pushd moonscript
-          7z e moonscript.zip
-          Get-Location | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-          popd
-
           $gettexturl = "https://github.com/mlocati/gettext-iconv-windows/releases/download/v0.21-v1.16/gettext0.21-iconv1.16-static-64.zip"
           Invoke-WebRequest -Uri $gettexturl -OutFile ".\gettext.zip"
           Expand-Archive ".\gettext.zip" -DestinationPath gettext
@@ -149,17 +129,29 @@ jobs:
           export HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1
           # Skip brew update for now, see https://github.com/actions/setup-python/issues/577
           # brew update
-          brew install luarocks ninja
-          sudo luarocks install luafilesystem 1.8.0
-          sudo luarocks install moonscript --dev
-          brew install libass zlib ffms2 fftw hunspell
+          brew install ninja
+          brew install libass zlib ffms2 fftw libpng
           brew install pulseaudio  # NO OpenAL in github CI
 
       - name: Install dependencies (Linux)
         if: startsWith(matrix.config.os, 'ubuntu-')
         run: |
           sudo apt-get update
-          sudo apt-get install ninja-build build-essential libx11-dev libwxgtk3.0-gtk3-dev libfreetype6-dev pkg-config libfontconfig1-dev libass-dev libasound2-dev libffms2-dev intltool libboost-all-dev libhunspell-dev libuchardet-dev libpulse-dev libopenal-dev libxxhash-dev nasm
+          sudo apt-get install ninja-build build-essential libx11-dev libgtk-3-dev libegl-dev libglu1-mesa-dev libfreetype6-dev pkg-config libfontconfig1-dev libass-dev libasound2-dev libffms2-dev intltool libboost-all-dev libuchardet-dev libpulse-dev libopenal-dev libxxhash-dev nasm
+
+      - name: Setup compiler cache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ${{ matrix.config.id }}
+          variant: ${{ matrix.config.msvc && 'sccache' || 'ccache' }}
+          max-size: 2G
+
+      - name: Cache subproject downloads
+        uses: actions/cache@v4
+        with:
+          path: subprojects/packagecache
+          key: packagecache-${{ hashFiles('subprojects/*.wrap') }}
+          restore-keys: packagecache-
 
       - name: Configure
         run: |
@@ -172,11 +164,28 @@ jobs:
       - name: Run test
         run: meson test -C build --verbose "gtest main"
 
+      - name: Check aegisub-cli
+        run: ./build/aegisub-cli --version
+
+      - name: Test the Python helpers and aegisub-cli
+        if: matrix.config.deb
+        run: |
+          pip install numpy
+          python -m unittest discover -s tests/python -v
+          AEGISUB_CLI=build/aegisub-cli python -m unittest discover -s tests/cli -v
+
       # Windows artifacts
+      # No restore-keys: the script skips what is already there, so an older
+      # cache would keep old versions
+      - name: Cache installer dependencies
+        if: matrix.config.os == 'windows-latest'
+        uses: actions/cache@v4
+        with:
+          path: build/installer-deps
+          key: installer-deps-${{ hashFiles('tools/win-installer-setup.ps1') }}
+
       - name: Generate Windows installer
         if: matrix.config.os == 'windows-latest'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run:
           meson compile win-installer -C build
 
@@ -188,15 +197,16 @@ jobs:
         uses: actions/upload-artifact@v4
         if: matrix.config.os == 'windows-latest'
         with:
-          name: ${{ matrix.config.name }} - installer
-          path: build/Aegisub-*.exe
+          name: aegisub-windows-installer
+          # Windows matches aegisub-cli.exe to Aegisub-*.exe
+          path: build/Aegisub-[0-9]*.exe
           if-no-files-found: error
       
       - name: Upload artifacts - portable.zip
         uses: actions/upload-artifact@v4
         if: matrix.config.os == 'windows-latest'
         with:
-          name: ${{ matrix.config.name }} - portable
+          name: aegisub-windows-portable
           path: build/aegisub-portable-64.zip
       
       # macOS artifacts
@@ -210,8 +220,54 @@ jobs:
         uses: actions/upload-artifact@v4
         if: startsWith(matrix.config.os, 'macos-')
         with:
-          name: ${{ matrix.config.name }} - installer
+          name: aegisub-macos-dmg
           path: build/Aegisub-*.dmg
+          if-no-files-found: error
+
+      # Linux artifacts (.deb, for the Ubuntu release it was built on)
+      - name: Generate .deb
+        if: matrix.config.deb
+        run: |
+          meson install -C build --destdir=../deb/root
+          strip deb/root/usr/bin/aegisub
+
+          . /etc/os-release
+          base=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2> /dev/null | sed 's/^v//')
+          base=${base:-$(meson introspect build --projectinfo | python -c 'import json, sys; print(json.load(sys.stdin)["version"])')}
+          revision=$(awk '/BUILD_GIT_VERSION_NUMBER/ {print $3}' build/git_version.h)
+          version="${base}+${revision}~ubuntu${VERSION_ID}"
+
+          # dpkg-shlibdeps reads the package names from debian/control
+          cd deb
+          mkdir debian
+          printf 'Source: aegisub\n\nPackage: aegisub\nArchitecture: amd64\n' > debian/control
+          depends=$(dpkg-shlibdeps -O --ignore-missing-info root/usr/bin/aegisub | sed 's/^shlibs:Depends=//')
+
+          mkdir root/DEBIAN
+          cat > root/DEBIAN/control << EOF
+          Package: aegisub
+          Version: ${version}
+          Architecture: amd64
+          Maintainer: Panda Fansub <contato@pandafansub.com>
+          Depends: ${depends}
+          Recommends: hunspell-en-us, hunspell-es, hunspell-pt-br, hunspell-pt-pt
+          Section: video
+          Priority: optional
+          Homepage: https://github.com/${{ github.repository }}
+          Description: Subtitle editor
+           Aegisub is a tool for creating and modifying subtitles, with
+           timing against audio and typesetting against video.
+          EOF
+
+          dpkg-deb --root-owner-group --build root "aegisub_${version}_amd64.deb"
+          dpkg-deb --info aegisub_*.deb
+
+      - name: Upload artifacts - Linux .deb
+        uses: actions/upload-artifact@v4
+        if: matrix.config.deb
+        with:
+          name: aegisub-linux-deb
+          path: deb/*.deb
           if-no-files-found: error
 
       # Linux artifacts (AppImage)
@@ -220,20 +276,54 @@ jobs:
         run: |
           mkdir -p appimage/appdir
           meson install -C build --destdir=../appimage/appdir
+          tools/download-dictionaries.sh appimage/appdir/usr/share/aegisub/dictionaries
 
           cd appimage
-          sudo apt-get install libfuse2
-          curl -L "https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20220822-1/linuxdeploy-x86_64.AppImage" -o linuxdeploy
-          curl -L "https://github.com/AppImage/AppImageKit/releases/download/13/appimagetool-x86_64.AppImage" -o appimagetool
+          sudo apt-get install libfuse2 librsvg2-bin
+          curl -fL "https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage" -o linuxdeploy
+          curl -fL "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" -o appimagetool
           chmod +x linuxdeploy appimagetool
 
           ./linuxdeploy --appdir appdir --desktop-file=appdir/aegisub.desktop
+
+          rm appdir/.DirIcon
+          rsvg-convert -w 256 -h 256 appdir/usr/share/icons/hicolor/scalable/apps/aegisub.svg -o appdir/.DirIcon
+
           ./appimagetool appdir
 
       - name: Upload artifacts - Linux AppImage
         uses: actions/upload-artifact@v4
         if: matrix.config.appimage
         with:
-          name: ${{ matrix.config.name }}
+          name: aegisub-linux-appimage
           path: appimage/*.AppImage
           if-no-files-found: error
+
+  release:
+    name: Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          mkdir release
+          cp artifacts/aegisub-windows-installer/Aegisub-*.exe "release/Aegisub-${version}-x64-setup.exe"
+          cp artifacts/aegisub-windows-portable/aegisub-portable-64.zip "release/Aegisub-${version}-x64-portable.zip"
+          cp artifacts/aegisub-macos-dmg/Aegisub-*.dmg "release/Aegisub-${version}-macOS.dmg"
+          cp artifacts/aegisub-linux-appimage/*.AppImage "release/Aegisub-${version}-x86_64.AppImage"
+          cp artifacts/aegisub-linux-deb/*.deb release/
+          ls -l release
+
+          gh release create "$TAG" release/* --repo "${{ github.repository }}" \
+            --draft --title "Aegisub ${version}" --generate-notes

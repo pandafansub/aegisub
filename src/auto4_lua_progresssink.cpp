@@ -34,6 +34,8 @@
 
 #include "auto4_lua.h"
 
+#include "headless.h"
+
 #include "compat.h"
 
 #include <libaegisub/dispatch.h>
@@ -61,6 +63,19 @@ namespace {
 	wxString check_wxstring(lua_State *L, int idx)
 	{
 		return to_wx(check_string(L, idx));
+	}
+
+	/// Push the next file given with --file, or nil if there is none left
+	void push_answered_file(lua_State *L, const char *purpose)
+	{
+		auto& files = headless::GetAnswers().files;
+		if (files.empty()) {
+			headless::Info(std::string("a script asked for a file to ") + purpose + "; give one with --file");
+			lua_pushnil(L);
+			return;
+		}
+		push_value(L, files.front());
+		files.pop_front();
 	}
 }
 
@@ -190,7 +205,13 @@ namespace Automation4 {
 		ProgressSink *ps = GetObjPointer(L, lua_upvalueindex(1));
 
 		LuaDialog dlg(L, true); // magically creates the config dialog structure etc
-		ps->ShowDialog(&dlg);
+		if (headless::Enabled()) {
+			auto err = dlg.AnswerHeadless();
+			if (!err.empty())
+				return error(L, "%s", err.c_str());
+		}
+		else
+			ps->ShowDialog(&dlg);
 
 		// more magic: puts two values on stack: button pushed and table with control results
 		return dlg.LuaReadBack(L);
@@ -204,6 +225,20 @@ namespace Automation4 {
 		wxString wildcard(check_wxstring(L, 4));
 		bool multiple = !!lua_toboolean(L, 5);
 		bool must_exist = lua_toboolean(L, 6) || lua_isnil(L, 6);
+
+		if (headless::Enabled()) {
+			auto& files = headless::GetAnswers().files;
+			if (multiple && !files.empty()) {
+				lua_createtable(L, files.size(), 0);
+				for (int i = 1; !files.empty(); ++i) {
+					push_answered_file(L, "open");
+					lua_rawseti(L, -2, i);
+				}
+			}
+			else
+				push_answered_file(L, "open");
+			return 1;
+		}
 
 		int flags = wxFD_OPEN;
 		if (multiple)
@@ -240,6 +275,11 @@ namespace Automation4 {
 		wxString file(check_wxstring(L, 3));
 		wxString wildcard(check_wxstring(L, 4));
 		bool prompt_overwrite = !lua_toboolean(L, 5);
+
+		if (headless::Enabled()) {
+			push_answered_file(L, "save to");
+			return 1;
+		}
 
 		int flags = wxFD_SAVE;
 		if (prompt_overwrite)

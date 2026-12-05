@@ -18,6 +18,7 @@
 
 #include "../include/aegisub/context.h"
 #include "../libresrc/libresrc.h"
+#include "../options.h"
 #include "../project.h"
 #include "../video_display.h"
 #include "../visual_tool_clip.h"
@@ -110,6 +111,29 @@ namespace {
 		STR_MENU("Drag")
 		STR_DISP("Drag")
 		STR_HELP("Drag subtitles")
+	};
+
+	struct visual_mode_drag_line_focus final : public Command {
+		CMD_NAME("video/tool/drag/line_focus")
+		CMD_ICON(visual_drag_line_focus)
+		STR_MENU("Line Focus")
+		STR_DISP("Line Focus")
+		STR_HELP("Only show handles for the selected lines, and never change the selection by clicking on the video")
+		CMD_TYPE(COMMAND_VALIDATE | COMMAND_TOGGLE)
+
+		bool Validate(const agi::Context *c) override {
+			return !!c->project->VideoProvider();
+		}
+
+		bool IsActive(const agi::Context *) override {
+			return OPT_GET("Tool/Visual/Drag Line Focus")->GetBool();
+		}
+
+		void operator()(agi::Context *c) override {
+			if (!c->videoDisplay->ToolIsType(typeid(VisualToolDrag)))
+				c->videoDisplay->SetTool(agi::make_unique<VisualToolDrag>(c->videoDisplay, c));
+			OPT_SET("Tool/Visual/Drag Line Focus")->SetBool(!IsActive(c));
+		}
 	};
 
 	struct visual_mode_rotate_z final : public visual_tool_command<VisualToolRotateZ> {
@@ -332,6 +356,7 @@ namespace cmd {
 	void init_visual_tools() {
 		reg(agi::make_unique<visual_mode_cross>());
 		reg(agi::make_unique<visual_mode_drag>());
+		reg(agi::make_unique<visual_mode_drag_line_focus>());
 		reg(agi::make_unique<visual_mode_rotate_z>());
 		reg(agi::make_unique<visual_mode_rotate_xy>());
 		reg(agi::make_unique<visual_mode_perspective>());

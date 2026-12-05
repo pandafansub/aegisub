@@ -89,6 +89,28 @@ struct tool_font_collector final : public Command {
 	}
 };
 
+struct tool_backup final : public Command {
+	CMD_NAME("tool/backup")
+	STR_MENU("&Export...")
+	STR_DISP("Export Backup")
+	STR_HELP("Save preferences, hotkeys, scripts and other data to a zip file")
+
+	void operator()(agi::Context *c) override {
+		ShowBackupDialog(c);
+	}
+};
+
+struct tool_restore final : public Command {
+	CMD_NAME("tool/restore")
+	STR_MENU("&Import...")
+	STR_DISP("Import Backup")
+	STR_HELP("Restore preferences, hotkeys, scripts and other data from a backup")
+
+	void operator()(agi::Context *c) override {
+		ShowRestoreDialog(c);
+	}
+};
+
 struct tool_line_select final : public Command {
 	CMD_NAME("tool/line/select")
 	CMD_ICON(select_lines_button)
@@ -278,10 +300,12 @@ struct tool_translation_assistant_insert final : public tool_translation_assista
 
 namespace cmd {
 	void init_tool() {
+		reg(agi::make_unique<tool_backup>());
 		reg(agi::make_unique<tool_export>());
 		reg(agi::make_unique<tool_font_collector>());
 		reg(agi::make_unique<tool_line_select>());
 		reg(agi::make_unique<tool_resampleres>());
+		reg(agi::make_unique<tool_restore>());
 		reg(agi::make_unique<tool_style_assistant>());
 		reg(agi::make_unique<tool_styling_assistant_commit>());
 		reg(agi::make_unique<tool_styling_assistant_preview>());

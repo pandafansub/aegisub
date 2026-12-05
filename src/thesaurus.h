@@ -27,9 +27,6 @@ namespace agi { class Thesaurus; }
 class Thesaurus {
 	/// The actual thesaurus implementation
 	std::unique_ptr<agi::Thesaurus> impl;
-	/// A cached list of languages available
-	mutable std::vector<std::string> languages;
-
 	/// Thesaurus language change slot
 	agi::signal::Connection lang_listener;
 	/// Thesaurus language change handler
@@ -37,8 +34,6 @@ class Thesaurus {
 
 	/// Thesaurus path change slot
 	agi::signal::Connection dict_path_listener;
-	/// Thesaurus path change handler
-	void OnPathChanged();
 
 	bool *cancel_load = nullptr;
 

@@ -23,11 +23,14 @@
 #include "ass_dialogue.h"
 #include "ass_file.h"
 #include "ass_style.h"
+#include "async_video_provider.h"
 #include "auto4_base.h"
 #include "compat.h"
 #include "include/aegisub/context.h"
 #include "options.h"
+#include "project.h"
 #include "selection_controller.h"
+#include "subtitles_provider_libass.h"
 #include "video_controller.h"
 #include "video_display.h"
 #include "visual_tool_clip.h"
@@ -45,6 +48,7 @@
 #include <boost/algorithm/string/replace.hpp>
 
 #include <algorithm>
+#include <tuple>
 
 VisualToolBase::VisualToolBase(VideoDisplay *parent, agi::Context *context)
 : c(context)
@@ -171,6 +175,29 @@ VisualTool<FeatureType>::VisualTool(VideoDisplay *parent, agi::Context *context)
 }
 
 template<class FeatureType>
+void VisualTool<FeatureType>::SetSnapOffsets(FeatureType *feature) {
+	enum { SNAP_TEXT, SNAP_ANCHOR, SNAP_TEXT_AND_ANCHOR };
+	const int mode = OPT_GET("Video/Snap Mode")->GetInt();
+
+	Vector2D top_left, bottom_right, anchor;
+	const bool text = mode != SNAP_ANCHOR && GetTextBounds(feature, top_left, bottom_right, anchor);
+	for (auto& offsets : snap_offsets) {
+		offsets.clear();
+		if (!text || mode == SNAP_TEXT_AND_ANCHOR)
+			offsets.push_back(0);
+	}
+	if (!text) return;
+
+	// The edges and the centre of the text
+	const Vector2D origin = FromScriptCoords(anchor);
+	for (Vector2D point : {top_left, (top_left + bottom_right) / 2, bottom_right}) {
+		const Vector2D offset = FromScriptCoords(point) - origin;
+		snap_offsets[0].push_back(offset.X());
+		snap_offsets[1].push_back(offset.Y());
+	}
+}
+
+template<class FeatureType>
 void VisualTool<FeatureType>::OnMouseEvent(wxMouseEvent &event) {
 	bool left_click = event.LeftDown();
 	bool left_double = event.LeftDClick();
@@ -187,21 +214,32 @@ void VisualTool<FeatureType>::OnMouseEvent(wxMouseEvent &event) {
 	}
 
 	if (!dragging) {
-		int max_layer = INT_MIN;
+		// When handles overlap, prefer those of selected lines, then of the
+		// active line, so that a line stacked under others can still be grabbed
+		auto const& sel = c->selectionController->GetSelectedSet();
+		auto rank = [&](FeatureType const& f) {
+			return std::make_tuple(f.line && sel.count(f.line), f.line && f.line == active_line, f.layer);
+		};
 		active_feature = nullptr;
 		for (auto& feature : features) {
-			if (feature.IsMouseOver(mouse_pos) && feature.layer >= max_layer) {
+			if (feature.IsMouseOver(mouse_pos) && (!active_feature || rank(feature) >= rank(*active_feature)))
 				active_feature = &feature;
-				max_layer = feature.layer;
-			}
 		}
 	}
 
 	if (dragging) {
 		// continue drag
 		if (event.LeftIsDown()) {
+			// The handle being dragged snaps; the other selected ones move with it
+			Vector2D delta = mouse_pos - drag_start;
+			if (shift_down)
+				delta = delta.SingleAxis();
+			if (active_feature) {
+				const Vector2D start = active_feature->DragStart();
+				delta = parent->Snap(start + delta, !shift_down || delta.X() != 0, !shift_down || delta.Y() != 0, snap_offsets) - start;
+			}
 			for (auto sel : sel_features)
-				sel->UpdateDrag(mouse_pos - drag_start, shift_down);
+				sel->UpdateDrag(delta, false);
 			for (auto sel : sel_features)
 				UpdateDrag(sel);
 			Commit();
@@ -209,11 +247,12 @@ void VisualTool<FeatureType>::OnMouseEvent(wxMouseEvent &event) {
 		// end drag
 		else {
 			dragging = false;
+			parent->EndSnap();
 
 			// mouse didn't move, fiddle with selection
 			if (active_feature && !active_feature->HasMoved()) {
 				// Don't deselect stuff that was selected in this click's mousedown event
-				if (!sel_changed) {
+				if (!sel_changed && !LockSelection()) {
 					if (ctrl_down)
 						RemoveSelection(active_feature);
 					else
@@ -259,13 +298,14 @@ void VisualTool<FeatureType>::OnMouseEvent(wxMouseEvent &event) {
 
 			if (InitializeDrag(active_feature)) {
 				for (auto sel : sel_features) sel->StartDrag();
+				SetSnapOffsets(active_feature);
 				dragging = true;
 				parent->CaptureMouse();
 			}
 		}
 		// start hold
 		else {
-			if (!alt_down && features.size() > 1) {
+			if (!alt_down && features.size() > 1 && !LockSelection()) {
 				sel_features.clear();
 				c->selectionController->SetSelectedSet({ c->selectionController->GetActiveLine() });
 			}
@@ -309,7 +349,7 @@ void VisualTool<FeatureType>::SetSelection(FeatureType *feat, bool clear) {
 	if (clear)
 		sel_features.clear();
 
-	if (sel_features.insert(feat).second && feat->line) {
+	if (sel_features.insert(feat).second && feat->line && !LockSelection()) {
 		Selection sel;
 		if (!clear)
 			sel = c->selectionController->GetSelectedSet();
@@ -320,7 +360,7 @@ void VisualTool<FeatureType>::SetSelection(FeatureType *feat, bool clear) {
 
 template<class FeatureType>
 void VisualTool<FeatureType>::RemoveSelection(FeatureType *feat) {
-	if (!sel_features.erase(feat) || !feat->line) return;
+	if (!sel_features.erase(feat) || !feat->line || LockSelection()) return;
 	for (auto sel : sel_features)
 		if (sel->line == feat->line) return;
 
@@ -606,6 +646,22 @@ std::pair<Vector2D, Vector2D> VisualToolBase::GetLineBaseExtents(AssDialogue *di
 		}
 		return std::make_pair(Vector2D(0, 0), Vector2D(width, height));
 	}
+}
+
+bool VisualToolBase::GetLineTextBounds(AssDialogue *diag, Vector2D &top_left, Vector2D &bottom_right) {
+	auto provider = c->project->VideoProvider();
+	if (!provider) return false;
+
+	// Rendered at the video's resolution, as the display shows it
+	const int width = provider->GetWidth(), height = provider->GetHeight();
+	int bounds[4];
+	if (!libass::LineBounds(*c->ass, *diag, c->videoController->TimeAtFrame(frame_number), width, height, bounds))
+		return false;
+
+	const Vector2D scale = script_res / Vector2D(width, height);
+	top_left = Vector2D(bounds[0], bounds[1]) * scale;
+	bottom_right = Vector2D(bounds[2], bounds[3]) * scale;
+	return true;
 }
 
 void VisualToolBase::GetLineClip(AssDialogue *diag, Vector2D &p1, Vector2D &p2, bool &inverse) {

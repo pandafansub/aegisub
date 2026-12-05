@@ -34,6 +34,8 @@
 
 #include "mkv_wrap.h"
 
+#include "headless.h"
+
 #include "ass_file.h"
 #include "ass_parser.h"
 #include "compat.h"
@@ -286,9 +288,14 @@ void MatroskaWrapper::GetSubtitles(agi::fs::path const& filename, AssFile *targe
 
 	// Progress bar
 	auto totalTime = double(segInfo->Duration) / timecodeScale;
-	DialogProgress progress(nullptr, _("Parsing Matroska"), _("Reading subtitles from Matroska file."));
-	bool result;
-	progress.Run([&](agi::ProgressSink *ps) { result = read_subtitles(ps, file, &input, srt, totalTime, &parser, cs); });
+	bool result = false;
+	auto read = [&](agi::ProgressSink *ps) { result = read_subtitles(ps, file, &input, srt, totalTime, &parser, cs); };
+	if (headless::Enabled())
+		headless::Runner("Parsing Matroska").Run(read);
+	else {
+		DialogProgress progress(nullptr, _("Parsing Matroska"), _("Reading subtitles from Matroska file."));
+		progress.Run(read);
+	}
 
 	if (!result)
 		throw MatroskaException("Failed to read subtitles");

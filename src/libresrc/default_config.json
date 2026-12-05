@@ -281,6 +281,7 @@
 			"Last Colour" : "rgb(47, 163, 254)"
 		},
 		"Visual Tools" : {
+			"Guides" : "rgb(0, 220, 255)",
 			"Highlight Primary" : "rgb(255, 169, 40)",
 			"Highlight Secondary" : "rgb(255, 253, 185)",
 			"Lines Primary" : "rgb(187, 0, 0)",
@@ -310,6 +311,7 @@
 		"Last" : {
 			"Audio" : "",
 			"Automation" : "",
+			"Backup" : "",
 			"Keyframes" : "",
 			"Subtitles" : "",
 			"Timecodes" : "",
@@ -477,6 +479,26 @@
 	},
 
 	"Tool" : {
+		"AI" : {
+			"Device" : "Auto",
+			"Separation Model" : "Kim_Vocal_2.onnx",
+			"Speech" : {
+				"ElevenLabs" : {
+					"API Key" : "",
+					"Model" : "scribe_v2"
+				},
+				"Google" : {
+					"Credentials" : "",
+					"Location" : "us",
+					"Model" : "chirp_3"
+				},
+				"Language" : "auto",
+				"Provider" : "Whisper",
+				"Whisper" : {
+					"Model" : "large-v3-turbo"
+				}
+			}
+		},
 		"Colour Picker" : {
 			"Mode" : 4,
 			"Recent Colours" : [
@@ -530,6 +552,7 @@
 			"Affect" : 0,
 			"Field" : 0,
 			"Match Case" : false,
+			"Match Diacritics" : false,
 			"RegExp" : false,
 			"Skip Comments" : false,
 			"Skip Tags" : false
@@ -627,7 +650,8 @@
 				"Org Mode": 0
 			},
 			"Shape Handle Size": 3,
-			"Autohide": false
+			"Autohide": false,
+			"Drag Line Focus": false
 		},
 		"Align to Video" : {
 			"Tolerance" : 20,
@@ -664,8 +688,11 @@
 		"Last Script Resolution Mismatch Choice" : 2,
 		"Open Audio" : true,
 		"Overscan Mask" : false,
+		"Rulers" : false,
 		"Provider" : "FFmpegSource",
 		"Script Resolution Mismatch" : 1,
+		"Snap" : true,
+		"Snap Mode" : 0,
 		"Slider" : {
 			"Fast Jump Step" : 10,
 			"Show Keyframes" : true

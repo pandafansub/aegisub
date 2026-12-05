@@ -31,8 +31,10 @@
 
 #include "compat.h"
 #include "format.h"
+#include "include/aegisub/context.h"
 #include "options.h"
 #include "retina_helper.h"
+#include "subs_controller.h"
 
 #include <libaegisub/dispatch.h>
 #include <libaegisub/fs.h>
@@ -42,6 +44,8 @@
 #include <unistd.h>
 #endif
 #include <boost/filesystem/path.hpp>
+#include <boost/locale/generator.hpp>
+#include <locale>
 #include <map>
 #include <unicode/locid.h>
 #include <unicode/unistr.h>
@@ -85,6 +89,32 @@ std::string float_to_string(double val, int precision) {
 	return s;
 }
 
+void SetUtf8Locale() {
+	// Try to get the UTF-8 version of the current locale
+	auto locale = boost::locale::generator().generate("");
+
+	// Check if we actually got a UTF-8 locale
+	using codecvt = std::codecvt<wchar_t, char, std::mbstate_t>;
+	int result = std::codecvt_base::error;
+	if (std::has_facet<codecvt>(locale)) {
+		wchar_t test[] = L"\xFFFE";
+		char buff[8];
+		auto mb = std::mbstate_t();
+		const wchar_t* from_next;
+		char* to_next;
+		result = std::use_facet<codecvt>(locale).out(mb,
+			test, std::end(test), from_next,
+			buff, std::end(buff), to_next);
+	}
+
+	// If we didn't get a UTF-8 locale, force it to a known one
+	if (result != std::codecvt_base::ok)
+		locale = boost::locale::generator().generate("en_US.UTF-8");
+	std::locale::global(locale);
+
+	boost::filesystem::path::imbue(std::locale());
+}
+
 int SmallestPowerOf2(int x) {
 	x--;
 	x |= (x >> 1);
@@ -98,15 +128,35 @@ int SmallestPowerOf2(int x) {
 
 #ifndef __WXMAC__
 void RestartAegisub() {
-	config::opt->Flush();
+	// Null while Aegisub exits
+	if (config::opt)
+		config::opt->Flush();
 
 #if defined(__WXMSW__)
 	wxExecute("\"" + wxStandardPaths::Get().GetExecutablePath() + "\"");
 #else
-	wxExecute(wxStandardPaths::Get().GetExecutablePath());
+	// Inside an AppImage the executable is in a mount that goes away on exit
+	wxString exe = wxStandardPaths::Get().GetExecutablePath();
+	wxString appimage;
+	if (wxGetEnv("APPIMAGE", &appimage) && !appimage.empty())
+		exe = appimage;
+	wxWCharBuffer path = exe.wc_str();
+	const wchar_t *argv[] = { path.data(), nullptr };
+	wxExecute(argv);
 #endif
 }
 #endif
+
+void PassMouseWheelToParent(wxWindow *window) {
+#ifndef __WXGTK__
+	window->Bind(wxEVT_MOUSEWHEEL, [=](wxMouseEvent &evt) {
+		for (wxWindow *parent = window->GetParent(); parent; parent = parent->GetParent()) {
+			if (parent->GetEventHandler()->ProcessEvent(evt) || parent->IsTopLevel())
+				return;
+		}
+	});
+#endif
+}
 
 bool ForwardMouseWheelEvent(wxWindow *source, wxMouseEvent &evt) {
 	wxWindow *target = wxFindWindowAtPoint(wxGetMousePosition());
@@ -258,9 +308,11 @@ wxString FontFace(std::string opt_prefix) {
 	return to_wx(value);
 }
 
-static agi::fs::path FileSelector(wxString const& message, std::string const& option_name, std::string const& default_filename, std::string const& default_extension, std::string const& wildcard, int flags, wxWindow *parent) {
+static agi::fs::path FileSelector(wxString const& message, std::string const& option_name, std::string const& default_filename, std::string const& default_extension, std::string const& wildcard, int flags, wxWindow *parent, agi::fs::path const& initial_dir = agi::fs::path()) {
 	wxString path;
-	if (!option_name.empty())
+	if (!initial_dir.empty())
+		path = initial_dir.wstring();
+	else if (!option_name.empty())
 		path = to_wx(OPT_GET(option_name)->GetString());
 	agi::fs::path filename = wxFileSelector(message, path, to_wx(default_filename), to_wx(default_extension), to_wx(wildcard), flags, parent).wx_str();
 	if (!filename.empty() && !option_name.empty())
@@ -270,6 +322,16 @@ static agi::fs::path FileSelector(wxString const& message, std::string const& op
 
 agi::fs::path OpenFileSelector(wxString const& message, std::string const& option_name, std::string const& default_filename, std::string const& default_extension, std::string const& wildcard, wxWindow *parent) {
 	return FileSelector(message, option_name, default_filename, default_extension, wildcard, wxFD_OPEN | wxFD_FILE_MUST_EXIST, parent);
+}
+
+agi::fs::path ScriptDirectory(const agi::Context *c) {
+	// Unsaved scripts have a relative placeholder name such as "Untitled"
+	const auto dir = c->subsController->Filename().parent_path();
+	return dir.is_absolute() && agi::fs::DirectoryExists(dir) ? dir : agi::fs::path();
+}
+
+agi::fs::path OpenFileSelector(wxString const& message, std::string const& option_name, std::string const& default_filename, std::string const& default_extension, std::string const& wildcard, agi::Context *c, wxWindow *parent) {
+	return FileSelector(message, option_name, default_filename, default_extension, wildcard, wxFD_OPEN | wxFD_FILE_MUST_EXIST, parent ? parent : c->parent, ScriptDirectory(c));
 }
 
 agi::fs::path SaveFileSelector(wxString const& message, std::string const& option_name, std::string const& default_filename, std::string const& default_extension, std::string const& wildcard, wxWindow *parent) {

@@ -34,9 +34,13 @@
 
 #include "auto4_lua.h"
 
+#include "combo_box.h"
+#include "headless.h"
+
 #include "colour_button.h"
 #include "compat.h"
 #include "string_codec.h"
+#include "utils.h"
 #include "validators.h"
 
 #include <libaegisub/log.h>
@@ -45,6 +49,7 @@
 #include <libaegisub/split.h>
 
 #include <boost/algorithm/string/case_conv.hpp>
+#include <boost/locale/conversion.hpp>
 #include <boost/range/adaptor/map.hpp>
 #include <boost/range/algorithm.hpp>
 #include <cfloat>
@@ -52,7 +57,6 @@
 
 #include <wx/button.h>
 #include <wx/checkbox.h>
-#include <wx/combobox.h>
 #include <wx/dialog.h>
 #include <wx/gbsizer.h>
 #include <wx/panel.h>
@@ -299,6 +303,7 @@ namespace Automation4 {
 					scd = new wxSpinCtrlDouble(parent, -1, "", wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS, min, max, value, step);
 					scd->SetValidator(DoubleSpinValidator(&value));
 					scd->SetToolTip(to_wx(hint));
+					PassMouseWheelToParent(scd);
 					return scd;
 				}
 
@@ -317,7 +322,7 @@ namespace Automation4 {
 		class Dropdown final : public LuaDialogControl {
 			std::vector<std::string> items;
 			std::string value;
-			wxComboBox *cw = nullptr;
+			wxControl *cw = nullptr;
 
 		public:
 			Dropdown(lua_State *L)
@@ -339,7 +344,7 @@ namespace Automation4 {
 			void UnserialiseValue(const std::string &serialised) override { value = inline_string_decode(serialised); }
 
 			wxControl *Create(wxWindow *parent) override {
-				cw = new wxComboBox(parent, -1, to_wx(value), wxDefaultPosition, wxDefaultSize, to_wx(items), wxCB_READONLY, StringBinder(&value));
+				cw = new ComboBox(parent, -1, to_wx(value), wxDefaultPosition, wxDefaultSize, to_wx(items), wxCB_READONLY, StringBinder(&value));
 				cw->SetToolTip(to_wx(hint));
 				return cw;
 			}
@@ -454,9 +459,19 @@ namespace Automation4 {
 		window = new wxPanel(parent);
 
 		auto s = new wxGridBagSizer(4, 4);
-		for (auto& c : controls)
-			s->Add(c->Create(window), wxGBPosition(c->y, c->x),
-				wxGBSpan(c->height, c->width), c->GetSizerFlags());
+		// Scripts are laid out for wxWidgets 3.1, where every row and column
+		// was at least as large as an empty cell, even when spanned by a control
+		// smaller than that (a text box over many rows, an edit over many
+		// columns). Each control goes in a box of that minimum size, aligned
+		// in it as it was in its cells.
+		const wxSize cell = s->GetEmptyCellSize();
+		for (auto& c : controls) {
+			const int flags = c->GetSizerFlags();
+			auto box = new wxBoxSizer(wxHORIZONTAL);
+			box->SetMinSize(c->width * cell.GetWidth(), c->height * cell.GetHeight());
+			box->Add(c->Create(window), flags & wxEXPAND ? 1 : 0, flags);
+			s->Add(box, wxGBPosition(c->y, c->x), wxGBSpan(c->height, c->width), wxEXPAND);
+		}
 
 		if (!use_buttons) {
 			window->SetSizerAndFit(s);
@@ -525,6 +540,79 @@ namespace Automation4 {
 		}
 
 		return use_buttons ? 2 : 1;
+	}
+
+	std::string LuaDialog::AnswerHeadless() {
+		auto const& answers = headless::GetAnswers();
+
+		if (use_buttons && buttons.empty()) {
+			buttons.emplace_back(wxID_OK, "");
+			buttons.emplace_back(wxID_CANCEL, "");
+		}
+		auto label_of = [](std::pair<int, std::string> const& button) {
+			if (!button.second.empty()) return button.second;
+			return std::string(button.first == wxID_CANCEL ? "Cancel" : "OK");
+		};
+
+		if (headless::GetVerbosity() == headless::Verbosity::Verbose) {
+			std::string text = "dialog:";
+			for (auto& control : controls) {
+				if (control->name.empty() || !control->CanSerialiseValue()) continue;
+				text += "\n  " + control->name + " = " + inline_string_decode(control->SerialiseValue());
+			}
+			if (use_buttons) {
+				text += "\n  buttons:";
+				for (auto const& button : buttons)
+					text += " [" + label_of(button) + "]";
+			}
+			headless::Debug(text);
+		}
+
+		for (auto const& answer : answers.values) {
+			auto control = boost::find_if(controls, [&](std::unique_ptr<LuaDialogControl> const& c) {
+				return c->name == answer.first;
+			});
+			if (control == end(controls)) continue;
+			if (!(*control)->CanSerialiseValue())
+				return "dialog control '" + answer.first + "' cannot be set";
+
+			std::string value = answer.second;
+			if (dynamic_cast<LuaControl::Checkbox *>(control->get())) {
+				auto lower = boost::to_lower_copy(value);
+				if (lower == "true" || lower == "yes" || lower == "1" || lower == "on")
+					value = "1";
+				else if (lower == "false" || lower == "no" || lower == "0" || lower == "off")
+					value = "0";
+				else
+					return "dialog control '" + answer.first + "' is a checkbox: use true or false";
+			}
+			else if (!dynamic_cast<LuaControl::IntEdit *>(control->get()) && !dynamic_cast<LuaControl::FloatEdit *>(control->get()))
+				value = inline_string_encode(value);
+			(*control)->UnserialiseValue(value);
+		}
+
+		if (!use_buttons)
+			return "";
+
+		if (answers.button.empty()) {
+			auto it = boost::find_if(buttons, [](std::pair<int, std::string> const& button) {
+				return button.first == wxID_OK || button.first == wxID_YES || button.first == wxID_SAVE;
+			});
+			button_pushed = it == buttons.end() ? 0 : it - buttons.begin();
+			return "";
+		}
+
+		auto wanted = boost::locale::fold_case(answers.button);
+		std::string labels;
+		for (size_t i = 0; i < buttons.size(); ++i) {
+			auto label = label_of(buttons[i]);
+			if (boost::locale::fold_case(label) == wanted) {
+				button_pushed = i;
+				return "";
+			}
+			labels += (labels.empty() ? "" : ", ") + label;
+		}
+		return "the dialog has no button '" + answers.button + "' (buttons: " + labels + ")";
 	}
 
 	std::string LuaDialog::Serialise() {

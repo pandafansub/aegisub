@@ -17,20 +17,22 @@
 /// @ingroup configuration_ui
 
 #include "preferences_base.h"
+#include "combo_box.h"
 
 #include "colour_button.h"
 #include "compat.h"
 #include "options.h"
 #include "preferences.h"
+#include "utils.h"
 
 #include <libaegisub/exception.h>
 #include <libaegisub/path.h>
 #include <libaegisub/make_unique.h>
 
 #include <wx/checkbox.h>
-#include <wx/combobox.h>
 #include <wx/dirdlg.h>
 #include <wx/event.h>
+#include <wx/filedlg.h>
 #include <wx/fontdlg.h>
 #include <wx/listctrl.h>
 #include <wx/sizer.h>
@@ -59,13 +61,21 @@ OPTION_UPDATER(DoubleUpdater, wxSpinDoubleEvent, OptionValueDouble, evt.GetValue
 OPTION_UPDATER(BoolUpdater, wxCommandEvent, OptionValueBool, !!evt.GetInt());
 OPTION_UPDATER(ColourUpdater, ValueEvent<agi::Color>, OptionValueColor, evt.Get());
 
-static void browse_button(wxTextCtrl *ctrl) {
-	wxDirDialog dlg(nullptr, _("Please choose the folder:"), config::path->Decode(from_wx(ctrl->GetValue())).wstring());
-	if (dlg.ShowModal() == wxID_OK) {
-		wxString dir = dlg.GetPath();
-		if (!dir.empty())
-			ctrl->SetValue(dir);
+static void browse_button(wxTextCtrl *ctrl, wxString const& wildcard) {
+	auto current = config::path->Decode(from_wx(ctrl->GetValue()));
+	wxString path;
+	if (wildcard.empty()) {
+		wxDirDialog dlg(nullptr, _("Please choose the folder:"), current.wstring());
+		if (dlg.ShowModal() == wxID_OK)
+			path = dlg.GetPath();
 	}
+	else {
+		wxFileDialog dlg(nullptr, _("Please choose the file:"), current.parent_path().wstring(), current.filename().wstring(), wildcard, wxFD_OPEN | wxFD_FILE_MUST_EXIST);
+		if (dlg.ShowModal() == wxID_OK)
+			path = dlg.GetPath();
+	}
+	if (!path.empty())
+		ctrl->SetValue(path);
 }
 
 static void font_button(Preferences *parent, wxTextCtrl *name, wxSpinCtrl *size) {
@@ -133,6 +143,7 @@ wxControl *OptionPage::OptionAdd(wxFlexGridSizer *flex, const wxString &name, co
 		case agi::OptionType::Double: {
 			auto scd = new wxSpinCtrlDouble(this, -1, std::to_wstring(opt->GetDouble()), wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS, min, max, opt->GetDouble(), inc);
 			scd->Bind(wxEVT_SPINCTRLDOUBLE, DoubleUpdater(opt_name, parent));
+			PassMouseWheelToParent(scd);
 			Add(flex, name, scd);
 			return scd;
 		}
@@ -170,11 +181,11 @@ wxTextCtrl *OptionPage::OptionAddMultiline(wxSizer *sizer, const char *opt_name)
 	return text;
 }
 
-void OptionPage::OptionChoice(wxFlexGridSizer *flex, const wxString &name, const wxArrayString &choices, const char *opt_name) {
+ComboBox *OptionPage::OptionChoice(wxFlexGridSizer *flex, const wxString &name, const wxArrayString &choices, const char *opt_name) {
 	parent->AddChangeableOption(opt_name);
 	const auto opt = OPT_GET(opt_name);
 
-	auto cb = new wxComboBox(this, -1, wxEmptyString, wxDefaultPosition, wxDefaultSize, choices, wxCB_READONLY | wxCB_DROPDOWN);
+	auto cb = new ComboBox(this, -1, wxEmptyString, wxDefaultPosition, wxDefaultSize, choices, wxCB_READONLY | wxCB_DROPDOWN);
 	Add(flex, name, cb);
 
 	switch (opt->GetType()) {
@@ -197,6 +208,7 @@ void OptionPage::OptionChoice(wxFlexGridSizer *flex, const wxString &name, const
 		default:
 			throw agi::InternalError("Unsupported type");
 	}
+	return cb;
 }
 
 wxFlexGridSizer* OptionPage::PageSizer(wxString name) {
@@ -210,6 +222,14 @@ wxFlexGridSizer* OptionPage::PageSizer(wxString name) {
 }
 
 void OptionPage::OptionBrowse(wxFlexGridSizer *flex, const wxString &name, const char *opt_name, wxControl *enabler, bool do_enable) {
+	AddBrowse(flex, name, opt_name, wxString(), enabler, do_enable);
+}
+
+void OptionPage::OptionBrowseFile(wxFlexGridSizer *flex, const wxString &name, const char *opt_name, const wxString &wildcard) {
+	AddBrowse(flex, name, opt_name, wildcard, nullptr, false);
+}
+
+void OptionPage::AddBrowse(wxFlexGridSizer *flex, const wxString &name, const char *opt_name, const wxString &wildcard, wxControl *enabler, bool do_enable) {
 	parent->AddChangeableOption(opt_name);
 	const auto opt = OPT_GET(opt_name);
 
@@ -221,7 +241,7 @@ void OptionPage::OptionBrowse(wxFlexGridSizer *flex, const wxString &name, const
 	text->Bind(wxEVT_TEXT, StringUpdater(opt_name, parent));
 
 	auto browse = new wxButton(this, -1, _("Browse..."));
-	browse->Bind(wxEVT_BUTTON, std::bind(browse_button, text));
+	browse->Bind(wxEVT_BUTTON, std::bind(browse_button, text, wildcard));
 
 	auto button_sizer = new wxBoxSizer(wxHORIZONTAL);
 	button_sizer->Add(text, wxSizerFlags(1).Expand());

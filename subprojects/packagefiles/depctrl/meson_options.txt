@@ -1,0 +1,1 @@
+option('install_dir', type: 'string', description: 'Where to install the automation folder\'s contents')

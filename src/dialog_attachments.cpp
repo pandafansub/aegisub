@@ -35,6 +35,8 @@
 #include "options.h"
 #include "utils.h"
 
+#include <libaegisub/fs.h>
+
 #include <wx/button.h>
 #include <wx/dialog.h>
 #include <wx/filedlg.h>
@@ -46,6 +48,7 @@ namespace {
 struct DialogAttachments {
 	wxDialog d;
 	AssFile *ass;
+	wxString script_dir; ///< Folder of the open script, empty if unsaved
 
 	wxListView *listView;
 	wxButton *extractButton;
@@ -61,12 +64,13 @@ struct DialogAttachments {
 	void AttachFile(wxFileDialog &diag, wxString const& commit_msg);
 
 public:
-	DialogAttachments(wxWindow *parent, AssFile *ass);
+	DialogAttachments(wxWindow *parent, AssFile *ass, agi::fs::path const& script_dir);
 };
 
-DialogAttachments::DialogAttachments(wxWindow *parent, AssFile *ass)
+DialogAttachments::DialogAttachments(wxWindow *parent, AssFile *ass, agi::fs::path const& script_dir)
 : d(parent, -1, _("Attachment List"))
 , ass(ass)
+, script_dir(script_dir.wstring())
 {
 	d.SetIcon(GETICON(attach_button_16));
 
@@ -136,7 +140,7 @@ void DialogAttachments::AttachFile(wxFileDialog &diag, wxString const& commit_ms
 void DialogAttachments::OnAttachFont(wxCommandEvent &) {
 	wxFileDialog diag(&d,
 		_("Choose file to be attached"),
-		to_wx(OPT_GET("Path/Fonts Collector Destination")->GetString()), "", "Font Files (*.ttf)|*.ttf",
+		script_dir.empty() ? to_wx(OPT_GET("Path/Fonts Collector Destination")->GetString()) : script_dir, "", "Font Files (*.ttf)|*.ttf",
 		wxFD_OPEN | wxFD_FILE_MUST_EXIST | wxFD_MULTIPLE);
 
 	AttachFile(diag, _("attach font file"));
@@ -145,7 +149,7 @@ void DialogAttachments::OnAttachFont(wxCommandEvent &) {
 void DialogAttachments::OnAttachGraphics(wxCommandEvent &) {
 	wxFileDialog diag(&d,
 		_("Choose file to be attached"),
-		"", "",
+		script_dir, "",
 		"Graphic Files (*.bmp, *.gif, *.jpg, *.ico, *.wmf)|*.bmp;*.gif;*.jpg;*.ico;*.wmf",
 		wxFD_OPEN | wxFD_FILE_MUST_EXIST | wxFD_MULTIPLE);
 
@@ -200,6 +204,6 @@ void DialogAttachments::OnListClick(wxListEvent &) {
 }
 }
 
-void ShowAttachmentsDialog(wxWindow *parent, AssFile *file) {
-	DialogAttachments(parent, file).d.ShowModal();
+void ShowAttachmentsDialog(wxWindow *parent, AssFile *file, agi::fs::path const& script_dir) {
+	DialogAttachments(parent, file, script_dir).d.ShowModal();
 }

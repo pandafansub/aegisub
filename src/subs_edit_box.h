@@ -32,7 +32,6 @@
 #include <boost/flyweight/flyweight_fwd.hpp>
 #include <vector>
 
-#include <wx/combobox.h>
 #include <wx/panel.h>
 #include <wx/timer.h>
 
@@ -46,6 +45,7 @@ class AssStyle;
 class RetinaHelper;
 class SubsTextEditCtrl;
 class TimeEdit;
+class ComboBox;
 class wxButton;
 class wxCheckBox;
 class wxRadioButton;
@@ -85,15 +85,15 @@ class SubsEditBox final : public wxPanel {
 
 	// Box controls
 	wxCheckBox *comment_box;
-	wxComboBox *style_box;
+	ComboBox *style_box;
 	wxButton *style_edit_button;
-	Placeholder<wxComboBox> *actor_box;
+	Placeholder<ComboBox> *actor_box;
 	TimeEdit *start_time;
 	TimeEdit *end_time;
 	TimeEdit *duration;
 	wxSpinCtrl *layer;
 	std::array<wxTextCtrl *, 3> margin;
-	Placeholder<wxComboBox> *effect_box;
+	Placeholder<ComboBox> *effect_box;
 	wxRadioButton *by_time;
 	wxRadioButton *by_frame;
 	wxTextCtrl *char_count;
@@ -137,7 +137,7 @@ class SubsEditBox final : public wxPanel {
 	TimeEdit *MakeTimeCtrl(wxString const& tooltip, TimeField field);
 	void MakeButton(const char *cmd_name);
 	wxButton *MakeBottomButton(const char *cmd_name);
-	wxComboBox *MakeComboBox(wxString const& initial_text, int style, void (SubsEditBox::*handler)(wxCommandEvent&), wxString const& tooltip);
+	ComboBox *MakeComboBox(wxString const& initial_text, int style, void (SubsEditBox::*handler)(wxCommandEvent&), wxString const& tooltip);
 	wxRadioButton *MakeRadio(wxString const& text, bool start, wxString const& tooltip);
 
 	void OnChange(wxStyledTextEvent &event);
@@ -186,7 +186,7 @@ class SubsEditBox final : public wxPanel {
 	void UpdateFields(int type, bool repopulate_lists);
 
 	/// Regenerate a dropdown list with the unique values of a dialogue field
-	void PopulateList(wxComboBox *combo, boost::flyweight<std::string> AssDialogue::*field);
+	void PopulateList(ComboBox *combo, boost::flyweight<std::string> AssDialogue::*field);
 
 	/// @brief Enable or disable frame timing mode
 	void UpdateFrameTiming(agi::vfr::Framerate const& fps);

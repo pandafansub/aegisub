@@ -1,6 +1,7 @@
 packages/desktop/aegisub.desktop.in.in
 packages/desktop/aegisub.appdata.xml.in.in
 
+src/ai.cpp
 src/ass_style.cpp
 src/audio_box.cpp
 src/audio_karaoke.cpp
@@ -9,6 +10,7 @@ src/audio_timing_dialogue.cpp
 src/audio_timing_karaoke.cpp
 src/auto4_base.cpp
 src/auto4_lua.cpp
+src/backup.cpp
 src/charset_detect.cpp
 src/command/app.cpp
 src/command/audio.cpp
@@ -28,6 +30,7 @@ src/dialog_about.cpp
 src/dialog_attachments.cpp
 src/dialog_automation.cpp
 src/dialog_autosave.cpp
+src/dialog_backup.cpp
 src/dialog_colorpicker.cpp
 src/dialog_dummy_video.cpp
 src/dialog_export.cpp
@@ -70,6 +73,7 @@ src/preferences.cpp
 src/project.cpp
 src/resolution_resampler.cpp
 src/search_replace_engine.cpp
+src/spellchecker_hunspell.cpp
 src/subs_controller.cpp
 src/subs_edit_box.cpp
 src/subs_edit_ctrl.cpp
@@ -78,6 +82,7 @@ src/subtitle_format_ebu3264.cpp
 src/subtitles_provider_libass.cpp
 src/timeedit_ctrl.cpp
 src/video_box.cpp
+src/video_ruler.cpp
 src/visual_tool.cpp
 src/visual_tool_cross.cpp
 src/visual_tool_drag.cpp

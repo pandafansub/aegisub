@@ -609,7 +609,7 @@ struct video_open final : public Command {
 	void operator()(agi::Context *c) override {
 		auto str = from_wx(_("Video Formats") + " (*.asf,*.avi,*.avs,*.d2v,*.h264,*.hevc,*.m2ts,*.m4v,*.mkv,*.mov,*.mp4,*.mpeg,*.mpg,*.ogm,*.webm,*.wmv,*.ts,*.vpy,*.y4m,*.yuv)|*.asf;*.avi;*.avs;*.d2v;*.h264;*.hevc;*.m2ts;*.m4v;*.mkv;*.mov;*.mp4;*.mpeg;*.mpg;*.ogm;*.webm;*.wmv;*.ts;*.vpy;*.y4m;*.yuv|"
 		         + _("All Files") + " (*.*)|*.*");
-		auto filename = OpenFileSelector(_("Open video file"), "Path/Last/Video", "", "", str, c->parent);
+		auto filename = OpenFileSelector(_("Open video file"), "Path/Last/Video", "", "", str, c);
 		if (!filename.empty())
 			c->project->LoadVideo(filename);
 	}
@@ -706,6 +706,62 @@ struct video_show_overscan final : public validator_video_loaded {
 	void operator()(agi::Context *c) override {
 		OPT_SET("Video/Overscan Mask")->SetBool(!OPT_GET("Video/Overscan Mask")->GetBool());
 		c->videoDisplay->Render();
+	}
+};
+
+struct video_rulers final : public validator_video_loaded {
+	CMD_NAME("video/rulers")
+	CMD_ICON(visual_rulers)
+	STR_MENU("Show &Rulers and Guides")
+	STR_DISP("Show Rulers and Guides")
+	STR_HELP("Show rulers along the video, in script coordinates. Drag from a ruler onto the video to add a guide line")
+	CMD_TYPE(COMMAND_VALIDATE | COMMAND_TOGGLE)
+
+	bool IsActive(const agi::Context *) override {
+		return OPT_GET("Video/Rulers")->GetBool();
+	}
+
+	void operator()(agi::Context *c) override {
+		OPT_SET("Video/Rulers")->SetBool(!OPT_GET("Video/Rulers")->GetBool());
+		c->videoDisplay->Render();
+	}
+};
+
+struct video_snap final : public Command {
+	CMD_NAME("video/snap")
+	CMD_ICON(visual_snap)
+	STR_MENU("S&nap to Guides")
+	STR_DISP("Snap to Guides")
+	STR_HELP("Snap the handle being dragged to the guides and to the edges and centre of the video")
+	CMD_TYPE(COMMAND_VALIDATE | COMMAND_TOGGLE)
+
+	bool Validate(const agi::Context *c) override {
+		return c->project->VideoProvider() && OPT_GET("Video/Rulers")->GetBool();
+	}
+
+	bool IsActive(const agi::Context *) override {
+		return OPT_GET("Video/Snap")->GetBool();
+	}
+
+	void operator()(agi::Context *) override {
+		OPT_SET("Video/Snap")->SetBool(!OPT_GET("Video/Snap")->GetBool());
+	}
+};
+
+struct video_guides_clear final : public Command {
+	CMD_NAME("video/guides/clear")
+	STR_MENU("&Clear Guides")
+	STR_DISP("Clear Guides")
+	STR_HELP("Remove all the guide lines from the video")
+	CMD_TYPE(COMMAND_VALIDATE)
+
+	bool Validate(const agi::Context *c) override {
+		return c->project->VideoProvider() && OPT_GET("Video/Rulers")->GetBool()
+			&& (!c->videoDisplay->GetGuides(0).empty() || !c->videoDisplay->GetGuides(1).empty());
+	}
+
+	void operator()(agi::Context *c) override {
+		c->videoDisplay->ClearGuides();
 	}
 };
 
@@ -840,6 +896,9 @@ namespace cmd {
 		reg(agi::make_unique<video_play>());
 		reg(agi::make_unique<video_play_line>());
 		reg(agi::make_unique<video_show_overscan>());
+		reg(agi::make_unique<video_rulers>());
+		reg(agi::make_unique<video_snap>());
+		reg(agi::make_unique<video_guides_clear>());
 		reg(agi::make_unique<video_stop>());
 		reg(agi::make_unique<video_zoom_100>());
 		reg(agi::make_unique<video_zoom_200>());

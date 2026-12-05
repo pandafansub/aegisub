@@ -85,7 +85,8 @@ std::set<AssDialogue*> process(std::string const& match_text, bool match_case, M
 		mode == Mode::REGEXP,
 		false,
 		false,
-		mode == Mode::EXACT
+		mode == Mode::EXACT,
+		true // match_diacritics
 	};
 
 	auto predicate = SearchReplaceEngine::GetMatcher(settings);
@@ -233,10 +234,12 @@ void DialogSelection::Process(wxCommandEvent& event) {
 			break;
 	}
 
-	if (count == 0)
+	if (count == 0) {
 		wxMessageBox(message, _("Selection"), wxOK | wxCENTER, this);
-	else
-		con->frame->StatusTimeout(message);
+		return;
+	}
+
+	con->frame->StatusTimeout(message);
 
 	AssDialogue *new_active = con->selectionController->GetActiveLine();
 	if (new_sel.size() && !new_sel.count(new_active))

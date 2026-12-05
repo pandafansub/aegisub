@@ -1,0 +1,7 @@
+[wrap-git]
+url = https://github.com/sekrit-twc/libp2p.git
+revision = 1e3818bd7277165819f659d410873fe5dab37af6
+patch_directory = libp2p
+
+[provide]
+libp2p = libp2p_dep

@@ -17,39 +17,81 @@
 #include "libaegisub/util.h"
 #include "libaegisub/util_osx.h"
 
-#include <boost/locale/boundary.hpp>
-#include <boost/locale/conversion.hpp>
-#include <boost/range/distance.hpp>
 #include <ctime>
+#include <unicode/normalizer2.h>
+#include <unicode/uchar.h>
+#include <unicode/unistr.h>
+#include <unicode/utf8.h>
 
 namespace {
 const size_t bad_pos = (size_t)-1;
 const std::pair<size_t, size_t> bad_match(bad_pos, bad_pos);
 
-template<typename Iterator>
-size_t advance_both(Iterator& folded, Iterator& raw) {
-	size_t len;
-	if (*folded == *raw) {
-		len = folded->length();
-		++folded;
-	}
-	else {
-		// This character was changed by case folding, so refold it and eat the
-		// appropriate number of characters from folded
-		len = boost::locale::fold_case(raw->str()).size();
-		for (size_t folded_consumed = 0; folded_consumed < len; ++folded)
-			folded_consumed += folded->length();
-	}
+/// Fold `str` for loose comparison, optionally case folding it and removing
+/// combining marks (e.g. "Não" -> "nao"). If `map` is given, map[i] is set to
+/// the byte offset in `str` of the character whose folded form starts at byte
+/// i of the result, or bad_pos if byte i is inside a character's folded form.
+/// The map has one extra entry for the end of the string.
+std::string loose_fold(std::string const& str, bool fold_case, bool fold_diacritics, std::vector<size_t> *map) {
+	UErrorCode err = U_ZERO_ERROR;
+	const icu::Normalizer2 *nfd = fold_diacritics ? icu::Normalizer2::getNFDInstance(err) : nullptr;
+	if (U_FAILURE(err))
+		nfd = nullptr;
 
-	++raw;
-	return len;
-}
+	std::string out;
+	out.reserve(str.size());
+	if (map)
+		map->clear();
 
-std::pair<size_t, size_t> find_range(std::string const& haystack, std::string const& needle, size_t start = 0) {
-	const size_t match_start = haystack.find(needle, start);
-	if (match_start == std::string::npos)
-		return bad_match;
-	return {match_start, match_start + needle.size()};
+	// Record that the folded form of the character at `offset` starts here.
+	// Characters with an empty folded form (removed marks) are overwritten by
+	// the next character, so marks stay attached to the preceding character.
+	auto mark = [&](size_t offset) {
+		if (!map) return;
+		map->resize(out.size() + 1, bad_pos);
+		map->back() = offset;
+	};
+
+	icu::UnicodeString buf, stripped;
+	std::string utf8;
+	const int32_t len = static_cast<int32_t>(str.size());
+	for (int32_t i = 0; i < len; ) {
+		const size_t char_start = i;
+		UChar32 c;
+		U8_NEXT(str.data(), i, len, c);
+		mark(char_start);
+
+		if (c < 0) { // invalid UTF-8: keep the bytes as they are
+			out.append(str, char_start, i - char_start);
+			continue;
+		}
+		if (c < 0x80) {
+			out += static_cast<char>(fold_case && c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);
+			continue;
+		}
+
+		buf.setTo(c);
+		if (fold_case)
+			buf.foldCase();
+		if (nfd) {
+			buf = nfd->normalize(buf, err);
+			stripped.remove();
+			for (int32_t j = 0; j < buf.length(); ) {
+				const UChar32 d = buf.char32At(j);
+				if (u_charType(d) != U_NON_SPACING_MARK)
+					stripped.append(d);
+				j += U16_LENGTH(d);
+			}
+			buf = stripped;
+		}
+
+		utf8.clear();
+		buf.toUTF8String(utf8);
+		out += utf8;
+	}
+	mark(str.size());
+
+	return out;
 }
 
 void parse_blocks(std::vector<std::pair<size_t, size_t>>& blocks, std::string const& str) {
@@ -83,66 +125,27 @@ std::string strftime(const char *fmt, const tm *tmptr) {
 	return buff;
 }
 
-std::pair<size_t, size_t> ifind(std::string const& haystack, std::string const& needle) {
-	const auto folded_hs = boost::locale::fold_case(haystack);
-	const auto folded_n = boost::locale::fold_case(needle);
-	auto match = find_range(folded_hs, folded_n);
-	if (match == bad_match || folded_hs == haystack)
-		return match;
-
-	// We have a match, but the position is an index into the folded string
-	// and we want an index into the unfolded string.
-
-	using namespace boost::locale::boundary;
-	const ssegment_index haystack_characters(character, begin(haystack), end(haystack));
-	const ssegment_index folded_characters(character, begin(folded_hs), end(folded_hs));
-	const size_t haystack_char_count = boost::distance(haystack_characters);
-	const size_t folded_char_count = boost::distance(folded_characters);
-
-	// As of Unicode 6.2, case folding can never reduce the number of
-	// characters, and can only reduce the number of bytes with UTF-8 when
-	// increasing the number of characters. As a result, iff the bytes and
-	// characters are unchanged, no folds changed the size of any characters
-	// and our indices are correct.
-	if (haystack.size() == folded_hs.size() && haystack_char_count == folded_char_count)
-		return match;
-
-	const auto map_folded_to_raw = [&]() -> std::pair<size_t, size_t> {
-		size_t start = -1;
-
-		// Iterate over each pair of characters and refold each character which was
-		// changed by folding, so that we can find the corresponding positions in
-		// the unfolded string
-		auto folded_it = begin(folded_characters);
-		auto haystack_it = begin(haystack_characters);
-		size_t folded_pos = 0;
-
-		while (folded_pos < match.first)
-			folded_pos += advance_both(folded_it, haystack_it);
-		// If we overshot the start then the match started in the middle of a
-		// character which was folded to multiple characters
-		if (folded_pos > match.first)
-			return bad_match;
-
-		start = distance(begin(haystack), begin(*haystack_it));
-
-		while (folded_pos < match.second)
-			folded_pos += advance_both(folded_it, haystack_it);
-		if (folded_pos > match.second)
-			return bad_match;
-
-		return {start, distance(begin(haystack), begin(*haystack_it))};
-	};
-
-	auto ret = map_folded_to_raw();
-	while (ret == bad_match) {
-		// Found something, but it was an invalid match so retry from the next character
-		match = find_range(folded_hs, folded_n, match.first + 1);
-		if (match == bad_match) return match;
-		ret = map_folded_to_raw();
+std::pair<size_t, size_t> loose_find(std::string const& haystack, std::string const& needle, bool ignore_case, bool ignore_diacritics) {
+	if (!ignore_case && !ignore_diacritics) {
+		const size_t pos = haystack.find(needle);
+		return pos == std::string::npos ? bad_match : std::make_pair(pos, pos + needle.size());
 	}
 
-	return ret;
+	const auto folded_n = loose_fold(needle, ignore_case, ignore_diacritics, nullptr);
+	if (folded_n.empty()) // a needle of only combining marks matches nothing
+		return needle.empty() ? std::make_pair<size_t, size_t>(0, 0) : bad_match;
+
+	std::vector<size_t> map;
+	const auto folded_hs = loose_fold(haystack, ignore_case, ignore_diacritics, &map);
+
+	// Only accept matches which start and end on character boundaries of the
+	// original string (e.g. "s" must not match half of a folded "ß")
+	for (size_t pos = 0; (pos = folded_hs.find(folded_n, pos)) != std::string::npos; ++pos) {
+		const size_t start = map[pos], end = map[pos + folded_n.size()];
+		if (start != bad_pos && end != bad_pos)
+			return {start, end};
+	}
+	return bad_match;
 }
 
 std::string tagless_find_helper::strip_tags(std::string const& str, size_t s) {

@@ -131,6 +131,33 @@ TEST(lagi_audio, save_audio_clip) {
 	agi::fs::Remove(path);
 }
 
+TEST(lagi_audio, save_audio_clip_int16_mono) {
+	const auto path = agi::Path().Decode("?temp/save_clip");
+	agi::fs::Remove(path);
+
+	auto src = agi::make_unique<TestAudioProvider<uint8_t>>();
+	auto provider = agi::CreateConvertAudioProvider(std::move(src));
+	agi::SaveAudioClip(*provider, path, 0, 1000, true);
+
+	{
+		bfs::ifstream s(path, std::ios_base::binary);
+		ASSERT_TRUE(s.good());
+		char header[44];
+		s.read(header, sizeof(header));
+		int16_t format, channels, bits;
+		memcpy(&format, header + 20, 2);
+		memcpy(&channels, header + 22, 2);
+		memcpy(&bits, header + 34, 2);
+		EXPECT_EQ(1, format);
+		EXPECT_EQ(1, channels);
+		EXPECT_EQ(16, bits);
+		s.seekg(0, std::ios::end);
+		// 1 second of 48 kHz 16-bit mono, plus 44 bytes of header
+		EXPECT_EQ(48000 * 2 + 44, s.tellg());
+	}
+	agi::fs::Remove(path);
+}
+
 TEST(lagi_audio, save_audio_clip_out_of_audio_range) {
 	const auto path = agi::Path().Decode("?temp/save_clip");
 	agi::fs::Remove(path);

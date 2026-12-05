@@ -15,6 +15,7 @@
 // Aegisub Project http://www.aegisub.org/
 
 #include "ass_file.h"
+#include "combo_box.h"
 #include "async_video_provider.h"
 #include "compat.h"
 #include "help_button.h"
@@ -26,7 +27,6 @@
 
 #include <boost/range/size.hpp>
 #include <wx/checkbox.h>
-#include <wx/combobox.h>
 #include <wx/dialog.h>
 #include <wx/sizer.h>
 #include <wx/spinctrl.h>
@@ -54,8 +54,8 @@ struct DialogResample {
 	wxSpinCtrl *source_y;
 	wxSpinCtrl *dest_x;
 	wxSpinCtrl *dest_y;
-	wxComboBox *source_matrix;
-	wxComboBox *dest_matrix;
+	ComboBox *source_matrix;
+	ComboBox *dest_matrix;
 	wxCheckBox *symmetrical;
 	wxRadioBox *ar_mode;
 	wxSpinCtrl *margin_ctrl[4];
@@ -124,11 +124,11 @@ DialogResample::DialogResample(agi::Context *c, ResampleSettings &settings)
 
 	source_x = new wxSpinCtrl(&d, -1, "", wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS, 1, INT_MAX);
 	source_y = new wxSpinCtrl(&d, -1, "", wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS, 1, INT_MAX);
-	source_matrix = new wxComboBox(&d, -1, "", wxDefaultPosition,
+	source_matrix = new ComboBox(&d, -1, "", wxDefaultPosition,
 		wxDefaultSize, to_wx(MatrixNames()), wxCB_READONLY);
 	dest_x = new wxSpinCtrl(&d, -1, "", wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS, 1, INT_MAX);
 	dest_y = new wxSpinCtrl(&d, -1, "", wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS, 1, INT_MAX);
-	dest_matrix = new wxComboBox(&d, -1, "", wxDefaultPosition, wxDefaultSize,
+	dest_matrix = new ComboBox(&d, -1, "", wxDefaultPosition, wxDefaultSize,
 		to_wx(MatrixNames()), wxCB_READONLY);
 
 	source_x->SetValidator(wxGenericValidator(&settings.source_x));

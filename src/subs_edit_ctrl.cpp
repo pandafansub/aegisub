@@ -100,11 +100,14 @@ SubsTextEditCtrl::SubsTextEditCtrl(wxWindow* parent, wxSize wsize, long style, a
 , context(context)
 {
 	osx::ime::inject(this);
+	// wxWidgets 3.3 composes IME input inside the control on GTK and macOS,
+	// where every change is committed to the line
+	SetIMEInteraction(wxSTC_IME_WINDOWED);
 
 	// Set properties
 	SetWrapMode(wxSTC_WRAP_WORD);
 	SetMarginWidth(1,0);
-	UsePopUp(false);
+	UsePopUp(wxSTC_POPUP_NEVER);
 	SetStyles();
 
 	// Set hotkeys
@@ -266,6 +269,10 @@ void SubsTextEditCtrl::SetStyles() {
 
 	SetCaretForeground(StyleGetForeground(ss::NORMAL));
 	StyleSetBackground(wxSTC_STYLE_DEFAULT, default_background);
+	// wxWidgets 3.3 uses the system's selection colours, which hide the syntax
+	// highlighting; this is Scintilla's own selection, as before
+	SetSelForeground(false, *wxBLACK);
+	SetSelBackground(true, wxColour(0xC0, 0xC0, 0xC0));
 
 	// Misspelling indicator
 	IndicatorSetStyle(0,wxSTC_INDIC_SQUIGGLE);
@@ -402,7 +409,7 @@ void SubsTextEditCtrl::OnContextMenu(wxContextMenuEvent &event) {
 		menu.Append(-1, _("Spell checker language"), GetLanguagesMenu(
 			EDIT_MENU_DIC_LANGS,
 			to_wx(OPT_GET("Tool/Spell Checker/Language")->GetString()),
-			to_wx(spellchecker->GetLanguageList())));
+			to_wx(dic_langs = spellchecker->GetLanguageList())));
 		menu.AppendSeparator();
 	}
 
@@ -512,7 +519,7 @@ void SubsTextEditCtrl::AddThesaurusEntries(wxMenu &menu) {
 	menu.Append(-1,_("Thesaurus language"), GetLanguagesMenu(
 		EDIT_MENU_THES_LANGS,
 		to_wx(OPT_GET("Tool/Thesaurus/Language")->GetString()),
-		to_wx(thesaurus->GetLanguageList())));
+		to_wx(thes_langs = thesaurus->GetLanguageList())));
 	menu.AppendSeparator();
 }
 
@@ -562,12 +569,10 @@ void SubsTextEditCtrl::OnUseSuggestion(wxCommandEvent &event) {
 }
 
 void SubsTextEditCtrl::OnSetDicLanguage(wxCommandEvent &event) {
-	std::vector<std::string> langs = spellchecker->GetLanguageList();
-
 	int index = event.GetId() - EDIT_MENU_DIC_LANGS - 1;
 	std::string lang;
-	if (index >= 0)
-		lang = langs[index];
+	if (index >= 0 && index < (int)dic_langs.size())
+		lang = dic_langs[index];
 
 	OPT_SET("Tool/Spell Checker/Language")->SetString(lang);
 
@@ -577,11 +582,9 @@ void SubsTextEditCtrl::OnSetDicLanguage(wxCommandEvent &event) {
 void SubsTextEditCtrl::OnSetThesLanguage(wxCommandEvent &event) {
 	if (!thesaurus) return;
 
-	std::vector<std::string> langs = thesaurus->GetLanguageList();
-
 	int index = event.GetId() - EDIT_MENU_THES_LANGS - 1;
 	std::string lang;
-	if (index >= 0) lang = langs[index];
+	if (index >= 0 && index < (int)thes_langs.size()) lang = thes_langs[index];
 	OPT_SET("Tool/Thesaurus/Language")->SetString(lang);
 
 	UpdateStyle();

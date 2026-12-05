@@ -38,6 +38,7 @@
 #include "include/aegisub/hotkey.h"
 
 #include "auto4_base.h"
+#include "backup.h"
 #include "auto4_lua_factory.h"
 #include "compat.h"
 #include "crash_writer.h"
@@ -65,9 +66,9 @@
 #include <libaegisub/path.h>
 #include <libaegisub/util.h>
 
+#include <boost/filesystem/directory.hpp>
+#include <boost/filesystem/operations.hpp>
 #include <boost/interprocess/streams/bufferstream.hpp>
-#include <boost/locale.hpp>
-#include <locale>
 #include <wx/clipbrd.h>
 #include <wx/msgdlg.h>
 #include <wx/stackwalk.h>
@@ -80,7 +81,8 @@ namespace config {
 	Automation4::AutoloadScriptManager *global_scripts;
 }
 
-wxIMPLEMENT_APP(AegisubApp);
+// main() is in gui_main.cpp: aegisub-cli has its own
+wxIMPLEMENT_APP_NO_MAIN(AegisubApp);
 
 static const char *LastStartupState = nullptr;
 
@@ -104,6 +106,29 @@ namespace {
 wxDEFINE_EVENT(EVT_CALL_THUNK, ValueEvent<agi::dispatch::Thunk>);
 }
 
+/// Copy the DependencyControl bundled in ?data/depctrl into the user's
+/// automation folder if it is not there yet. Run from there, it can update
+/// itself; the bundled copy may be read-only (AppImage, app bundle).
+static void InstallBundledDependencyControl() {
+	const auto bundled = config::path->Decode("?data/depctrl");
+	const auto automation = config::path->Decode("?user/automation");
+	if (!agi::fs::DirectoryExists(bundled) || agi::fs::FileExists(automation/"include"/"l0"/"DependencyControl.moon"))
+		return;
+	try {
+		for (auto const& entry : boost::filesystem::recursive_directory_iterator(bundled)) {
+			if (boost::filesystem::is_regular_file(entry.status()))
+				agi::fs::Copy(entry.path(), automation/entry.path().lexically_relative(bundled));
+		}
+		LOG_I("automation") << "Installed DependencyControl into " << automation;
+	}
+	catch (std::exception const& e) {
+		LOG_E("automation") << "Could not install DependencyControl: " << e.what();
+	}
+	catch (agi::Exception const& e) {
+		LOG_E("automation") << "Could not install DependencyControl: " << e.GetMessage();
+	}
+}
+
 /// Message displayed when an exception has occurred.
 static wxString exception_message = "Oops, Aegisub has crashed!\n\nAn attempt has been made to save a copy of your file to:\n\n%s\n\nAegisub will now close.";
 
@@ -121,31 +146,7 @@ bool AegisubApp::OnInit() {
 	// be created now
 	(void)wxLog::GetActiveTarget();
 
-	{
-		// Try to get the UTF-8 version of the current locale
-		auto locale = boost::locale::generator().generate("");
-
-		// Check if we actually got a UTF-8 locale
-		using codecvt = std::codecvt<wchar_t, char, std::mbstate_t>;
-		int result = std::codecvt_base::error;
-		if (std::has_facet<codecvt>(locale)) {
-			wchar_t test[] = L"\xFFFE";
-			char buff[8];
-			auto mb = std::mbstate_t();
-			const wchar_t* from_next;
-			char* to_next;
-			result = std::use_facet<codecvt>(locale).out(mb,
-				test, std::end(test), from_next,
-				buff, std::end(buff), to_next);
-		}
-
-		// If we didn't get a UTF-8 locale, force it to a known one
-		if (result != std::codecvt_base::ok)
-			locale = boost::locale::generator().generate("en_US.UTF-8");
-		std::locale::global(locale);
-	}
-
-	boost::filesystem::path::imbue(std::locale());
+	SetUtf8Locale();
 
 	// Pointless `this` capture required due to http://gcc.gnu.org/bugzilla/show_bug.cgi?id=51494
 	agi::dispatch::Init([this](agi::dispatch::Thunk f) {
@@ -169,6 +170,10 @@ bool AegisubApp::OnInit() {
 #ifdef _DEBUG
 	agi::log::log->Subscribe(agi::make_unique<agi::log::EmitSTDOUT>());
 #endif
+
+	// The portable user folder (?data) is only decided below
+	backup::ApplyPending(config::path->Decode("?user"));
+	backup::ApplyPending(config::path->Decode("?data"));
 
 	// Set config file
 	StartupLog("Load local configuration");
@@ -211,6 +216,7 @@ bool AegisubApp::OnInit() {
 	catch (agi::Exception const& err) {
 		wxMessageBox("Configuration file is invalid. Error reported:\n" + to_wx(err.GetMessage()), "Error");
 	}
+
 
 #ifdef _WIN32
 	StartupLog("Load installer configuration");
@@ -287,6 +293,7 @@ bool AegisubApp::OnInit() {
 
 		// Load Automation scripts
 		StartupLog("Load global Automation scripts");
+		InstallBundledDependencyControl();
 		config::global_scripts = new Automation4::AutoloadScriptManager(OPT_GET("Path/Automation/Autoload")->GetString());
 
 		// Load export filters
@@ -360,11 +367,18 @@ int AegisubApp::OnExit() {
 	}
 
 	delete config::opt;
+	config::opt = nullptr;
 	delete config::mru;
+	config::mru = nullptr;
 	hotkey::clear();
 	cmd::clear();
 
 	delete config::global_scripts;
+
+	// After the settings have been written
+	backup::ApplyPending(config::path->Decode("?user"));
+	if (backup::RestartRequested())
+		RestartAegisub();
 
 	AssExportFilterChain::Clear();
 
@@ -392,11 +406,12 @@ agi::Context& AegisubApp::NewProjectContext() {
 	return *frame->context;
 }
 
-void AegisubApp::CloseAll() {
+bool AegisubApp::CloseAll() {
 	for (auto frame : frames) {
 		if (!frame->Close())
-			break;
+			return false;
 	}
+	return true;
 }
 
 void AegisubApp::UnhandledException(bool stackWalk) {

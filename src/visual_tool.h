@@ -145,6 +145,8 @@ protected:
 	///	containing both text and drawings.
 	/// Returns a rough estimate when getting the precise extents fails
 	std::pair<Vector2D, Vector2D> GetLineBaseExtents(AssDialogue *diag);
+	/// The box the line's text and outline cover on the current frame, in script coordinates, as rendered by libass
+	bool GetLineTextBounds(AssDialogue *diag, Vector2D &top_left, Vector2D &bottom_right);
 	void GetLineClip(AssDialogue *diag, Vector2D &p1, Vector2D &p2, bool &inverse);
 	std::string GetLineVectorClip(AssDialogue *diag, int &scale, bool &inverse);
 
@@ -168,6 +170,8 @@ public:
 	virtual void SetToolbar(wxToolBar *) { }
 	virtual void SetSubTool(int subtool) { }
 	virtual int GetSubTool() { return 0; }
+	/// Is the mouse over one of the tool's handles?
+	virtual bool IsHoveringFeature() const { return false; }
 	virtual ~VisualToolBase() = default;
 };
 
@@ -180,6 +184,9 @@ protected:
 
 private:
 	bool sel_changed = false; /// Has the selection already been changed in the current click?
+
+	/// @brief Should clicks on the video leave the subtitle grid's selection alone?
+	virtual bool LockSelection() const { return false; }
 
 	/// @brief Called when a hold is begun
 	/// @return Should the hold actually happen?
@@ -200,11 +207,24 @@ private:
 	/// @param feature The current feature to process; not necessarily the one clicked on
 	virtual void EndDrag(FeatureType *feature) { }
 
+	/// @brief The box a feature's line covers, for snapping the line by its text
+	/// @param[out] top_left, bottom_right The box, in script coordinates
+	/// @param[out] anchor Where the feature was when measured, in script coordinates
+	/// @return False to snap the feature itself only
+	virtual bool GetTextBounds(FeatureType *feature, Vector2D &top_left, Vector2D &bottom_right, Vector2D &anchor) { return false; }
+
+	/// Offsets from the dragged feature, in window coordinates, of the points
+	/// that snap along each axis
+	std::vector<double> snap_offsets[2];
+	/// Set snap_offsets for dragging a feature, following the snapping mode
+	void SetSnapOffsets(FeatureType *feature);
+
 protected:
 	std::set<FeatureType *> sel_features; ///< Currently selected visual features
 
 	/// Topmost feature under the mouse; generally only valid during a drag
 	FeatureType *active_feature = nullptr;
+
 	/// List of features which are drawn and can be clicked on
 	/// List is used here for the iterator invalidation properties
 	feature_list features;
@@ -225,6 +245,8 @@ public:
 	/// @brief Handler for all mouse events
 	/// @param event Shockingly enough, the mouse event
 	void OnMouseEvent(wxMouseEvent &event) override;
+
+	bool IsHoveringFeature() const override { return active_feature != nullptr; }
 
 	/// @brief Constructor
 	/// @param parent The VideoDisplay to use for coordinate conversion

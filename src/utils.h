@@ -37,6 +37,7 @@
 #include <wx/bitmap.h>
 #include <wx/string.h>
 
+namespace agi { struct Context; }
 class wxKeyEvent;
 class wxMouseEvent;
 class wxStyledTextCtrl;
@@ -45,6 +46,9 @@ class wxWindow;
 wxString PrettySize(int bytes);
 
 std::string float_to_string(double val, int precision = 3);
+
+/// Make the global locale the UTF-8 version of the user's, or en_US.UTF-8
+void SetUtf8Locale();
 
 /// @brief Get the smallest power of two that is greater or equal to x
 ///
@@ -61,6 +65,11 @@ void RestartAegisub();
 void AddFullScreenButton(wxWindow *window);
 
 void SetFloatOnParent(wxWindow *window);
+
+/// Pass the mouse wheel over a spin control on to its parents, so that it
+/// scrolls them instead of changing the value, as with wxWidgets 3.1 where the
+/// generic spin controls (wxSpinCtrlDouble outside of GTK) ignored the wheel
+void PassMouseWheelToParent(wxWindow *window);
 
 /// Forward a mouse wheel event to the window under the mouse if needed
 /// @param source The initial target of the wheel event
@@ -95,7 +104,12 @@ void SetClipboard(wxBitmap const& new_value);
 wxString FontFace(std::string opt_prefix);
 
 agi::fs::path OpenFileSelector(wxString const& message, std::string const& option_name, std::string const& default_filename, std::string const& default_extension, std::string const& wildcard, wxWindow *parent);
+/// Like the above, but starts in the folder of the open script if it has been saved
+agi::fs::path OpenFileSelector(wxString const& message, std::string const& option_name, std::string const& default_filename, std::string const& default_extension, std::string const& wildcard, agi::Context *c, wxWindow *parent = nullptr);
 agi::fs::path SaveFileSelector(wxString const& message, std::string const& option_name, std::string const& default_filename, std::string const& default_extension, std::string const& wildcard, wxWindow *parent);
+
+/// Folder of the open script, or an empty path if it has not been saved yet
+agi::fs::path ScriptDirectory(const agi::Context *c);
 
 wxString LocalizedLanguageName(wxString const& lang);
 

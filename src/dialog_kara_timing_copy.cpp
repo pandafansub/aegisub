@@ -29,6 +29,7 @@
 // Aegisub Project http://www.aegisub.org/
 
 #include "ass_dialogue.h"
+#include "combo_box.h"
 #include "ass_file.h"
 #include "ass_karaoke.h"
 #include "compat.h"
@@ -43,7 +44,6 @@
 #include <deque>
 #include <vector>
 #include <wx/checkbox.h>
-#include <wx/combobox.h>
 #include <wx/dcclient.h>
 #include <wx/dialog.h>
 #include <wx/listctrl.h>
@@ -438,7 +438,7 @@ class DialogKanjiTimer final : public wxDialog {
 
 	KaraokeLineMatchDisplay *display;
 
-	wxComboBox *SourceStyle, *DestStyle;
+	ComboBox *SourceStyle, *DestStyle;
 	wxCheckBox *Interpolate;
 
 	std::vector<std::pair<AssDialogue*, std::string>> LinesToChange;
@@ -488,8 +488,8 @@ DialogKanjiTimer::DialogKanjiTimer(agi::Context *c)
 	Interpolate->SetValue(OPT_GET("Tool/Kanji Timer/Interpolation")->GetBool());
 
 	wxArrayString styles = to_wx(subs->GetStyles());
-	SourceStyle = new wxComboBox(this, -1, "", wxDefaultPosition, wxSize(160, -1), styles, wxCB_READONLY);
-	DestStyle = new wxComboBox(this, -1, "", wxDefaultPosition, wxSize(160, -1), styles, wxCB_READONLY);
+	SourceStyle = new ComboBox(this, -1, "", wxDefaultPosition, wxSize(160, -1), styles, wxCB_READONLY);
+	DestStyle = new ComboBox(this, -1, "", wxDefaultPosition, wxSize(160, -1), styles, wxCB_READONLY);
 
 	wxStaticText *ShortcutKeys = new wxStaticText(this,-1,_("When the destination textbox has focus, use the following keys:\n\nRight Arrow: Increase dest. selection length\nLeft Arrow: Decrease dest. selection length\nUp Arrow: Increase source selection length\nDown Arrow: Decrease source selection length\nEnter: Link, accept line when done\nBackspace: Unlink last"));
 

@@ -34,6 +34,10 @@
 
 #include "subtitles_provider_libass.h"
 
+#include "ass_dialogue.h"
+#include "ass_file.h"
+#include "ass_info.h"
+#include "ass_style.h"
 #include "compat.h"
 #include "include/aegisub/subtitles_provider.h"
 #include "video_frame.h"
@@ -45,8 +49,10 @@
 #include <libaegisub/make_unique.h>
 #include <libaegisub/util.h>
 
+#include <algorithm>
 #include <atomic>
 #include <boost/gil.hpp>
+#include <climits>
 #include <memory>
 #include <mutex>
 
@@ -58,7 +64,12 @@ extern "C" {
 }
 
 namespace {
-std::unique_ptr<agi::dispatch::Queue> cache_queue;
+/// Created on first use, after agi::dispatch::Init, so that it is destroyed
+/// before the thread pool it runs on
+agi::dispatch::Queue& CacheQueue() {
+	static auto queue = agi::dispatch::Create();
+	return *queue;
+}
 ASS_Library *library;
 
 void msg_callback(int level, const char *fmt, va_list args, void *) {
@@ -74,6 +85,15 @@ void msg_callback(int level, const char *fmt, va_list args, void *) {
 		LOG_I("subtitle/provider/libass") << buf;
 	else // verbose
 		LOG_D("subtitle/provider/libass") << buf;
+}
+
+ASS_Renderer *NewRenderer() {
+	auto renderer = ass_renderer_init(library);
+	if (renderer) {
+		ass_set_font_scale(renderer, 1.);
+		ass_set_fonts(renderer, nullptr, "Sans", 1, nullptr, true);
+	}
+	return renderer;
 }
 
 // Stuff used on the cache thread, owned by a shared_ptr in case the provider
@@ -133,9 +153,7 @@ public:
 			return;
 
 		ass_renderer_done(shared->renderer);
-		shared->renderer = ass_renderer_init(library);
-		ass_set_font_scale(shared->renderer, 1.);
-		ass_set_fonts(shared->renderer, nullptr, "Sans", 1, nullptr, true);
+		shared->renderer = NewRenderer();
 	}
 };
 
@@ -144,13 +162,8 @@ LibassSubtitlesProvider::LibassSubtitlesProvider(agi::BackgroundRunner *br)
 , shared(std::make_shared<cache_thread_shared>())
 {
 	auto state = shared;
-	cache_queue->Async([state] {
-		auto ass_renderer = ass_renderer_init(library);
-		if (ass_renderer) {
-			ass_set_font_scale(ass_renderer, 1.);
-			ass_set_fonts(ass_renderer, nullptr, "Sans", 1, nullptr, true);
-		}
-		state->renderer = ass_renderer;
+	CacheQueue().Async([state] {
+		state->renderer = NewRenderer();
 		state->ready = true;
 	});
 }
@@ -210,18 +223,57 @@ std::unique_ptr<SubtitlesProvider> Create(std::string const&, agi::BackgroundRun
 }
 
 void CacheFonts() {
-	// Initialize the cache worker thread
-	cache_queue = agi::dispatch::Create();
-
 	// Initialize libass
 	library = ass_library_init();
 	ass_set_message_cb(library, msg_callback, nullptr);
 
 	// Initialize a renderer to force fontconfig to update its cache
-	cache_queue->Async([] {
+	CacheQueue().Async([] {
 		auto ass_renderer = ass_renderer_init(library);
 		ass_set_fonts(ass_renderer, nullptr, "Sans", 1, nullptr, true);
 		ass_renderer_done(ass_renderer);
 	});
+}
+
+bool LineBounds(AssFile const& subs, AssDialogue const& line, int time, int width, int height, int bounds[4]) {
+	// A renderer of its own, on the main thread. The fonts attached to the
+	// script are not repeated: the subtitles provider added them to the library.
+	static ASS_Renderer *renderer = NewRenderer();
+	if (!renderer) return false;
+
+	std::string data = "[Script Info]\n";
+	for (auto const& info : subs.Info)
+		data += info.GetEntryData() + "\n";
+	data += "[V4+ Styles]\n";
+	for (auto const& style : subs.Styles)
+		data += style.GetEntryData() + "\n";
+	data += "[Events]\n" + line.GetEntryData() + "\n";
+
+	ASS_Track *track = ass_read_memory(library, &data[0], data.size(), nullptr);
+	if (!track) return false;
+	ass_set_frame_size(renderer, width, height);
+	ass_set_storage_size(renderer, width, height);
+
+	int left = INT_MAX, top = INT_MAX, right = INT_MIN, bottom = INT_MIN;
+	for (ASS_Image *img = ass_render_frame(renderer, track, time, nullptr); img; img = img->next) {
+		if (img->type == ASS_Image::IMAGE_TYPE_SHADOW) continue;
+		for (int y = 0; y < img->h; ++y) {
+			for (int x = 0; x < img->w; ++x) {
+				if (!img->bitmap[y * img->stride + x]) continue;
+				left = std::min(left, img->dst_x + x);
+				right = std::max(right, img->dst_x + x + 1);
+				top = std::min(top, img->dst_y + y);
+				bottom = std::max(bottom, img->dst_y + y + 1);
+			}
+		}
+	}
+	ass_free_track(track);
+
+	if (left >= right) return false;
+	bounds[0] = left;
+	bounds[1] = top;
+	bounds[2] = right;
+	bounds[3] = bottom;
+	return true;
 }
 }

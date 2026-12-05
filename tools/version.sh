@@ -21,24 +21,32 @@ if ! test -d "${srcdir}/.git"; then
   fi
 fi
 osx_bundle_sed_path="${builddir}/osx-bundle.sed"
+cd "${srcdir}" || exit 2
 
 last_svn_revision=6962
 last_svn_hash="16cd907fe7482cb54a7374cd28b8501f138116be"
 
-git_revision=$(expr $last_svn_revision + $(git rev-list --count $last_svn_hash..HEAD))
-git_version_str=$(git describe --exact-match 2> /dev/null)
+if git cat-file -e "${last_svn_hash}^{commit}" 2> /dev/null; then
+  git_revision=$(expr $last_svn_revision + $(git rev-list --count $last_svn_hash..HEAD))
+else
+  # History that does not reach the SVN import (imported from a source archive)
+  git_revision=$(expr $last_svn_revision + $(git rev-list --count HEAD))
+fi
+git_version_str=$(git describe --exact-match --tags 2> /dev/null)
 installer_version='0.0.0'
 resource_version='0, 0, 0'
 if test x$git_version_str != x; then
   git_version_str="${git_version_str##v}"
   tagged_release=1
-  if [ $(echo $git_version_str | grep '\d\.\d\.\d') ]; then
+  if echo "$git_version_str" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+'; then
     installer_version=$git_version_str
     resource_version=$(echo $git_version_str | sed 's/\./, /g')
   fi
 else
   git_branch="$(git symbolic-ref HEAD 2> /dev/null)" || git_branch="(unnamed branch)"
   git_branch="${git_branch##refs/heads/}"
+  # No slashes: file names, and the sed script of the macOS bundle
+  git_branch="$(echo "$git_branch" | tr '/' '-')"
   git_hash=$(git rev-parse --short HEAD)
 
   git_version_str="${git_revision}-${git_branch}-${git_hash}"

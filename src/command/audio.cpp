@@ -31,13 +31,17 @@
 
 #include "command.h"
 
+#include "../ai.h"
 #include "../ass_dialogue.h"
+#include "../ass_file.h"
 #include "../async_video_provider.h"
 #include "../audio_box.h"
 #include "../audio_controller.h"
 #include "../audio_karaoke.h"
 #include "../audio_timing.h"
 #include "../compat.h"
+#include "../dialog_progress.h"
+#include "../format.h"
 #include "../include/aegisub/context.h"
 #include "../libresrc/libresrc.h"
 #include "../options.h"
@@ -47,8 +51,13 @@
 #include "../video_controller.h"
 
 #include <libaegisub/audio/provider.h>
+#include <libaegisub/fs.h>
 #include <libaegisub/make_unique.h>
 #include <libaegisub/io.h>
+
+#include <boost/algorithm/string/trim.hpp>
+#include <wx/choicdlg.h>
+#include <wx/msgdlg.h>
 
 namespace {
 	using cmd::Command;
@@ -83,7 +92,7 @@ struct audio_open final : public Command {
 		auto str = from_wx(_("Audio Formats") + " (*.aac,*.ac3,*.ape,*.avs,*.dts,*.eac3,*.flac,*.m4a,*.mka,*.mp3,*.mp4,*.ogg,*.opus,*.vpy,*.w64,*.wav,*.wma)|*.aac;*.ac3;*.ape;*.avs;*.dts;*.eac3;*.flac;*.m4a;*.mka;*.mp3;*.mp4;*.ogg;*.opus;*.vpy;*.w64;*.wav;*.wma|"
 					+ _("Video Formats") + " (*.asf,*.avi,*.avs,*.d2v,*.m2ts,*.m4v,*.mkv,*.mov,*.mp4,*.mpeg,*.mpg,*.ogm,*.webm,*.wmv,*.ts)|*.asf;*.avi;*.avs;*.d2v;*.m2ts;*.m4v;*.mkv;*.mov;*.mp4;*.mpeg;*.mpg;*.ogm;*.webm;*.wmv;*.ts|"
 					+ _("All Files") + " (*.*)|*.*");
-		auto filename = OpenFileSelector(_("Open Audio File"), "Path/Last/Audio", "", "", str, c->parent);
+		auto filename = OpenFileSelector(_("Open Audio File"), "Path/Last/Audio", "", "", str, c);
 		if (!filename.empty())
 			c->project->LoadAudio(filename);
 	}
@@ -196,6 +205,134 @@ struct audio_save_clip final : public Command {
 		}
 
 		agi::SaveAudioClip(*c->project->AudioProvider(), filename, start, end);
+	}
+};
+
+struct audio_extract_vocals final : public validate_audio_open {
+	CMD_NAME("audio/extract_vocals")
+	STR_MENU("E&xtract Vocals")
+	STR_DISP("Extract Vocals")
+	STR_HELP("Separate the vocals from the audio with an AI model, save them next to the video and open them")
+
+	void operator()(agi::Context *c) override {
+		// Next to the video, else next to the audio; dummy video and audio have no real path
+		agi::fs::path source = c->project->VideoName();
+		if (!source.is_absolute())
+			source = c->project->AudioName();
+		if (!source.is_absolute()) {
+			wxMessageBox(_("Extracting the vocals needs a video or audio file to save them next to."), _("Extract Vocals"), wxOK | wxICON_ERROR, c->parent);
+			return;
+		}
+		auto output = source.parent_path() / agi::fs::path(source.stem().string() + ".vocals.flac");
+
+		if (agi::fs::FileExists(output)) {
+			int answer = wxMessageBox(fmt_tl("%s already exists.\n\nOpen it instead of extracting the vocals again?", to_wx(output.filename().string())),
+				_("Extract Vocals"), wxYES_NO | wxCANCEL | wxICON_QUESTION, c->parent);
+			if (answer == wxCANCEL) return;
+			if (answer == wxYES) {
+				c->project->LoadAudio(output);
+				return;
+			}
+		}
+
+		// The vocals from an earlier extraction are open: extract from the
+		// video's audio again, which also closes them so that they can be replaced
+		if (c->project->AudioName() == output) {
+			c->project->LoadAudio(source);
+			if (c->project->AudioName() != source)
+				return;
+		}
+
+		bool done = false;
+		DialogProgress progress(c->parent, _("Extract Vocals"));
+		progress.Run([&](agi::ProgressSink *ps) {
+			done = ai::ExtractVocals(*c->project->AudioProvider(), output, ps);
+			// Close by itself on success; errors stay visible in the log
+			if (done) ps->SetStayOpen(false);
+		});
+		if (done)
+			c->project->LoadAudio(output);
+	}
+};
+
+/// Ask for the language of the speech; empty if cancelled
+std::string ChooseSpeechLanguage(wxWindow *parent) {
+	static const char *const languages[][2] = {
+		{"auto", ""},
+		{"pt-BR", "Portuguese (Brazil)"},
+		{"pt-PT", "Portuguese (Portugal)"},
+		{"en-US", "English (United States)"},
+		{"en-GB", "English (United Kingdom)"},
+		{"es-ES", "Spanish (Spain)"},
+		{"es-US", "Spanish (Latin America)"},
+		{"fr-FR", "French"},
+		{"de-DE", "German"},
+		{"it-IT", "Italian"},
+		{"ru-RU", "Russian"},
+		{"ja-JP", "Japanese"},
+		{"ko-KR", "Korean"},
+		{"cmn-Hans-CN", "Chinese (Simplified)"},
+		{"cmn-Hant-TW", "Chinese (Traditional)"},
+	};
+
+	wxArrayString names;
+	int selection = 0;
+	auto current = OPT_GET("Tool/AI/Speech/Language")->GetString();
+	for (auto const& language : languages) {
+		if (current == language[0])
+			selection = names.size();
+		names.push_back(*language[1] ? wxString(language[1]) + " (" + language[0] + ")" : _("Automatic (detect the language)"));
+	}
+
+	wxSingleChoiceDialog dialog(parent, _("Language spoken in the selected lines:"), _("Speech to Text"), names);
+	dialog.SetSelection(selection);
+	if (dialog.ShowModal() != wxID_OK)
+		return std::string();
+	std::string language = languages[dialog.GetSelection()][0];
+	OPT_SET("Tool/AI/Speech/Language")->SetString(language);
+	return language;
+}
+
+struct audio_speech_to_text final : public Command {
+	CMD_NAME("audio/speech_to_text")
+	STR_MENU("&Speech to Text...")
+	STR_DISP("Speech to Text")
+	STR_HELP("Replace the text of the selected lines with a transcription of their audio")
+	CMD_TYPE(COMMAND_VALIDATE)
+
+	bool Validate(const agi::Context *c) override {
+		return c->project->AudioProvider() && !c->selectionController->GetSelectedSet().empty();
+	}
+
+	void operator()(agi::Context *c) override {
+		// Lines are identified by their number in the grid, which the progress log uses
+		std::map<int, std::pair<int, int>> clips;
+		std::map<int, AssDialogue *> lines;
+		for (auto line : c->selectionController->GetSortedSelection()) {
+			if (line->End <= line->Start) continue;
+			clips[line->Row + 1] = {line->Start, line->End};
+			lines[line->Row + 1] = line;
+		}
+		if (clips.empty()) return;
+
+		auto language = ChooseSpeechLanguage(c->parent);
+		if (language.empty()) return;
+
+		std::map<int, std::string> texts;
+		DialogProgress progress(c->parent, _("Speech to Text"));
+		progress.Run([&](agi::ProgressSink *ps) {
+			texts = ai::SpeechToText(*c->project->AudioProvider(), clips, language, ps);
+			// An empty result would erase the line; the log lists the lines that
+			// failed or had no speech
+			for (auto it = texts.begin(); it != texts.end(); )
+				it = boost::trim_copy(it->second).empty() ? texts.erase(it) : std::next(it);
+			if (texts.size() == clips.size()) ps->SetStayOpen(false);
+		});
+
+		for (auto const& text : texts)
+			lines[text.first]->Text = text.second;
+		if (!texts.empty())
+			c->ass->Commit(_("speech to text"), AssFile::COMMIT_DIAG_TEXT);
 	}
 };
 
@@ -571,6 +708,8 @@ namespace cmd {
 		reg(agi::make_unique<audio_play_to_end>());
 		reg(agi::make_unique<audio_play_toggle>());
 		reg(agi::make_unique<audio_save_clip>());
+		reg(agi::make_unique<audio_extract_vocals>());
+		reg(agi::make_unique<audio_speech_to_text>());
 		reg(agi::make_unique<audio_scroll_left>());
 		reg(agi::make_unique<audio_scroll_right>());
 		reg(agi::make_unique<audio_stop>());

@@ -45,6 +45,7 @@
 #include "command/command.h"
 #include "compat.h"
 #include "frame_main.h"
+#include "headless.h"
 #include "include/aegisub/context.h"
 #include "options.h"
 #include "project.h"
@@ -121,12 +122,14 @@ namespace {
 	int get_translation(lua_State *L)
 	{
 		wxString str(check_wxstring(L, 1));
-		push_value(L, std::string(_(str).utf8_str()));
+		push_value(L, std::string(wxGetTranslation(str).utf8_str()));
 		return 1;
 	}
 
 	const char *clipboard_get()
 	{
+		if (headless::Enabled())
+			return nullptr;
 		std::string data;
 		agi::dispatch::Main().Sync([&] { data = GetClipboard(); });
 		if (data.empty())
@@ -136,8 +139,10 @@ namespace {
 
 	bool clipboard_set(const char *str)
 	{
-		bool succeeded = false;
+		if (headless::Enabled())
+			return false;
 
+		bool succeeded = false;
 		agi::dispatch::Main().Sync([&] {
 			wxClipboard &cb = *wxTheClipboard;
 			if (cb.Open()) {
@@ -196,6 +201,56 @@ namespace {
 			lua_pushnil(L);
 			return 1;
 		}
+	}
+
+	int framerate(lua_State *L)
+	{
+		const agi::Context *c = get_context(L);
+		if (!c || !c->project->Timecodes().IsLoaded()) {
+			lua_pushnil(L);
+			return 1;
+		}
+
+		auto const& fps = c->project->Timecodes();
+		lua_createtable(L, 0, 5);
+		set_field(L, "fps", fps.FPS());
+		set_field(L, "numerator", (double)fps.Numerator());
+		set_field(L, "denominator", (double)fps.Denominator());
+		set_field(L, "vfr", fps.IsVFR());
+		if (auto provider = c->project->VideoProvider())
+			set_field(L, "frame_count", provider->GetFrameCount());
+		return 1;
+	}
+
+	int save_timecodes(lua_State *L)
+	{
+		std::string path = check_string(L, 1);
+		int length = (int)luaL_optinteger(L, 2, 0);
+
+		const agi::Context *c = get_context(L);
+		if (!c || !c->project->Timecodes().IsLoaded()) {
+			lua_pushnil(L);
+			push_value(L, "No video or timecodes are loaded");
+			return 2;
+		}
+		if (auto provider = c->project->VideoProvider())
+			length = std::max(length, provider->GetFrameCount());
+
+		try {
+			c->project->Timecodes().Save(agi::fs::path(path), length > 0 ? length : -1);
+		}
+		catch (agi::Exception const& e) {
+			lua_pushnil(L);
+			push_value(L, e.GetMessage());
+			return 2;
+		}
+		catch (std::exception const& e) {
+			lua_pushnil(L);
+			push_value(L, e.what());
+			return 2;
+		}
+		lua_pushboolean(L, 1);
+		return 1;
 	}
 
 	std::shared_ptr<VideoFrame> *check_VideoFrame(lua_State *L) {
@@ -367,6 +422,11 @@ namespace {
 		lua_pop(L, 1);
 		if (typeid(*et) != typeid(AssStyle))
 			return error(L, "Not a style entry");
+
+#if !defined(_WIN32) && !defined(WITH_FONTCONFIG)
+		if (headless::Enabled() && !headless::HasGui())
+			return error(L, "text_extents needs a graphical session (no display was found)");
+#endif
 
 		double width, height, descent, extlead;
 		if (!Automation4::CalculateTextExtents(static_cast<AssStyle*>(et.get()),
@@ -598,6 +658,10 @@ namespace {
 
 		// register standard libs
 		preload_modules(L);
+		lua_getglobal(L, "package");
+		lua_getfield(L, -1, "preload");
+		set_field(L, "aegisub.process", luaopen_process);
+		lua_pop(L, 2);
 		stackcheck.check_stack(0);
 
 		// dofile and loadfile are replaced with include
@@ -639,6 +703,8 @@ namespace {
 		set_field<frame_from_ms>(L, "frame_from_ms");
 		set_field<ms_from_frame>(L, "ms_from_frame");
 		set_field<video_size>(L, "video_size");
+		set_field<framerate>(L, "framerate");
+		set_field<save_timecodes>(L, "save_timecodes");
 		set_field<get_keyframes>(L, "keyframes");
 		set_field<decode_path>(L, "decode_path");
 		set_field<cancel_script>(L, "cancel");
@@ -793,6 +859,7 @@ namespace {
 	void LuaThreadedCall(lua_State *L, int nargs, int nresults, std::string const& title, wxWindow *parent, bool can_open_config)
 	{
 		bool failed = false;
+		bool cancelled = false;
 		BackgroundScriptRunner bsr(parent, title);
 		try {
 			bsr.Run([&](ProgressSink *ps) {
@@ -803,7 +870,9 @@ namespace {
 				lua_insert(L, -nargs - 2);
 
 				if (lua_pcall(L, nargs, nresults, -nargs - 2)) {
-					if (!lua_isnil(L, -1)) {
+					// aegisub.cancel() raises an error without a message
+					cancelled = lua_isnil(L, -1);
+					if (!cancelled) {
 						// if the call failed, log the error here
 						ps->Log("\n\nLua reported a runtime error:\n");
 						ps->Log(get_string_or_default(L, -1));
@@ -821,8 +890,11 @@ namespace {
 				lua_pop(L, 2);
 			throw;
 		}
-		if (failed)
+		if (failed) {
+			if (headless::Enabled() && !cancelled)
+				headless::Error("the script reported an error");
 			throw agi::UserCancelException("Script threw an error");
+		}
 	}
 
 	// LuaFeature
@@ -985,6 +1057,7 @@ namespace {
 		catch (agi::UserCancelException const&) {
 			subsobj->Cancel();
 			stackcheck.check_stack(0);
+			headless::SetCancelled();
 			return;
 		}
 

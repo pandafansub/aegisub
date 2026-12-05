@@ -75,7 +75,7 @@ struct keyframe_open final : public Command {
 			from_wx(_("All Supported Formats") +
 				" (*.txt, *.pass, *.stats, *.log)|*.txt;*.pass;*.stats;*.log|" +
 				_("All Files") + " (*.*)|*.*"),
-			c->parent);
+			c);
 
 		if (!filename.empty())
 			c->project->LoadKeyframes(filename);

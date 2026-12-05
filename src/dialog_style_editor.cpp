@@ -34,6 +34,8 @@
 
 #include "dialog_style_editor.h"
 
+#include "combo_box.h"
+
 #include "ass_dialogue.h"
 #include "ass_file.h"
 #include "ass_style.h"
@@ -154,6 +156,7 @@ DialogStyleEditor::DialogStyleEditor(wxWindow *parent, AssStyle *style, agi::Con
 			wxDefaultSize, wxSP_ARROW_KEYS, min, max, *value, step);
 		scd->SetDigits(precision);
 		scd->SetValidator(DoubleSpinValidator(value));
+		PassMouseWheelToParent(scd);
 		scd->Bind(wxEVT_SPINCTRLDOUBLE, [=](wxSpinDoubleEvent &evt) {
 			evt.Skip();
 			if (updating) return;
@@ -186,7 +189,7 @@ DialogStyleEditor::DialogStyleEditor(wxWindow *parent, AssStyle *style, agi::Con
 
 	// Create controls
 	StyleName = new wxTextCtrl(this, -1, to_wx(style->name));
-	FontName = new wxComboBox(this, -1, to_wx(style->font), wxDefaultPosition, wxSize(150, -1), 0, nullptr, wxCB_DROPDOWN);
+	FontName = new ComboBox(this, -1, to_wx(style->font), wxDefaultPosition, wxSize(150, -1), 0, nullptr, wxCB_DROPDOWN);
 	auto FontSize = num_text_ctrl(&work->fontsize, 0, 10000.0, 1.0, 0);
 	BoxBold = new wxCheckBox(this, -1, _("&Bold"));
 	BoxItalic = new wxCheckBox(this, -1, _("&Italic"));
@@ -213,7 +216,7 @@ DialogStyleEditor::DialogStyleEditor(wxWindow *parent, AssStyle *style, agi::Con
 	auto ScaleY = num_text_ctrl(&work->scaley, 0.0, 10000.0, 1, 2);
 	auto Angle = num_text_ctrl(&work->angle, -360.0, 360.0, 1.0, 2);
 	auto Spacing = num_text_ctrl(&work->spacing, 0.0, 1000.0, 0.1, 3);
-	Encoding = new wxComboBox(this, -1, "", wxDefaultPosition, wxDefaultSize, encodingStrings, wxCB_READONLY);
+	Encoding = new ComboBox(this, -1, "", wxDefaultPosition, wxDefaultSize, encodingStrings, wxCB_READONLY);
 
 	// Set control tooltips
 	StyleName->SetToolTip(_("Style name"));
@@ -384,6 +387,34 @@ DialogStyleEditor::DialogStyleEditor(wxWindow *parent, AssStyle *style, agi::Con
 
 	previewButton->Bind(EVT_COLOR, &DialogStyleEditor::OnPreviewColourChange, this);
 	FontName->Bind(wxEVT_TEXT_ENTER, &DialogStyleEditor::OnCommandPreviewUpdate, this);
+#ifdef __WXGTK__
+	// As in Windows: after typing part of a name, Up/Down go to the first match
+	FontName->Bind(wxEVT_KEY_DOWN, [this](wxKeyEvent &evt) {
+		int key = evt.GetKeyCode();
+		bool arrow = key == WXK_UP || key == WXK_DOWN || key == WXK_NUMPAD_UP || key == WXK_NUMPAD_DOWN;
+		wxString text = FontName->GetValue();
+		int sel = FontName->GetSelection();
+		if (!arrow || evt.HasAnyModifiers() || FontName->IsPopupShown() || text.empty() ||
+			(sel != wxNOT_FOUND && FontName->GetString(sel) == text)) {
+			evt.Skip();
+			return;
+		}
+
+		wxString prefix = text.Lower();
+		for (unsigned int i = 0; i < FontName->GetCount(); ++i) {
+			if (!FontName->GetString(i).Lower().StartsWith(prefix)) continue;
+
+			FontName->SetSelection(i);
+			wxCommandEvent changed(wxEVT_COMBOBOX, FontName->GetId());
+			changed.SetEventObject(FontName);
+			changed.SetInt(i);
+			changed.SetString(FontName->GetString(i));
+			FontName->GetEventHandler()->ProcessEvent(changed);
+			return;
+		}
+		evt.Skip();
+	});
+#endif
 	PreviewText->Bind(wxEVT_TEXT, &DialogStyleEditor::OnPreviewTextChange, this);
 
 	Bind(wxEVT_BUTTON, std::bind(&DialogStyleEditor::Apply, this, true, true), wxID_OK);

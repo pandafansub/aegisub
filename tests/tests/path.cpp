@@ -91,11 +91,11 @@ TEST(lagi_path, trailing_slash_on_token_is_optional) {
 TEST(lagi_path, setting_token_to_file_sets_to_parent_directory_instead) {
 	Path p;
 
-	agi::fs::path file = boost::filesystem::system_complete("data/file");
+	agi::fs::path file = boost::filesystem::current_path() / "data" / "file";
 	ASSERT_NO_THROW(p.SetToken("?script", file));
 	EXPECT_STREQ(file.parent_path().string().c_str(), p.Decode("?script").string().c_str());
 
-	file = boost::filesystem::system_complete("data/dir");
+	file = boost::filesystem::current_path() / "data" / "dir";
 	ASSERT_NO_THROW(p.SetToken("?script", file));
 	EXPECT_STREQ(file.string().c_str(), p.Decode("?script").string().c_str());
 }

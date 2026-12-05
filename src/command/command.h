@@ -47,9 +47,9 @@ namespace agi { struct Context; }
 #define COMMAND_GROUP(cname, cmdname, menu, disp, help) \
 struct cname final : public Command {                   \
 	CMD_NAME(cmdname)                                   \
-	STR_MENU(menu)                                      \
-	STR_DISP(disp)                                      \
-	STR_HELP(help)                                      \
+	wxString StrMenu(const agi::Context *) const override { return menu; } \
+	wxString StrDisplay(const agi::Context *) const override { return disp; } \
+	wxString StrHelp() const override { return help; } \
 	void operator()(agi::Context *) override { }        \
 }
 

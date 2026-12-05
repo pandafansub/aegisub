@@ -67,6 +67,7 @@ if host_machine.system() == 'windows'
         'windows/fs.cpp',
         'windows/log_win.cpp',
         'windows/path_win.cpp',
+        'windows/process_win.cpp',
         'windows/util_win.cpp',
     ]
 else
@@ -75,6 +76,7 @@ else
         'unix/fs.cpp',
         'unix/log.cpp',
         'unix/path.cpp',
+        'unix/process.cpp',
         'unix/util.cpp',
     ]
 endif
@@ -84,8 +86,18 @@ libaegisub_c_pch = ['include/lagi_pre_c.h']
 
 libaegisub_inc = include_directories('include')
 
+libaegisub_pch_kwargs = {}
+if not get_option('b_pch')
+    pre = meson.current_source_dir() / 'include'
+    libaegisub_pch_kwargs = {
+        'cpp_args': msvc_syntax ? ['/FI' + (pre / 'lagi_pre.h')] : ['-include', pre / 'lagi_pre.h'],
+        'c_args': msvc_syntax ? ['/FI' + (pre / 'lagi_pre_c.h')] : ['-include', pre / 'lagi_pre_c.h'],
+    }
+endif
+
 libaegisub = static_library('aegisub', libaegisub_src, acconf,
                             include_directories: [libaegisub_inc, deps_inc],
                             cpp_pch: libaegisub_cpp_pch,
                             c_pch: libaegisub_c_pch,
-                            dependencies: deps)
+                            dependencies: deps,
+                            kwargs: libaegisub_pch_kwargs)

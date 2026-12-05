@@ -1,3 +1,4 @@
+subdir('ai')
 subdir('include')
 subdir('vapoursynth')
 
@@ -9,6 +10,7 @@ install_data(
     'autoload/kara-templater.lua',
     'autoload/macro-1-edgeblur.lua',
     'autoload/macro-2-mkfullwitdh.lua',
+    'autoload/pykara.lua',
     'autoload/select-overlaps.moon',
     'autoload/strip-tags.lua',
     install_dir: automation_dir / 'autoload')
@@ -46,3 +48,10 @@ install_data(
 install_data(
     'vapoursynth/aegisub_vs.py',
     install_dir: automation_dir / 'vapoursynth')
+
+# DependencyControl, copied into the user's automation folder on first run
+# (the Windows installer installs it there itself)
+if host_machine.system() != 'windows'
+    subproject('depctrl', required: get_option('depctrl'),
+               default_options: ['install_dir=' + dataroot / 'depctrl'])
+endif

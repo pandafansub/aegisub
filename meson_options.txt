@@ -18,6 +18,7 @@ option('csri', type: 'feature', description: 'CSRI support')
 
 option('system_luajit', type: 'boolean', value: false, description: 'Force using system luajit')
 option('local_boost', type: 'boolean', value: false, description: 'Force using locally compiled Boost')
+option('local_wx', type: 'boolean', value: false, description: 'Force using locally compiled wxWidgets (subprojects/wxWidgets.wrap)')
 
 option('wx_version', type: 'string', value: '3.0.0', description: 'The minimum wxWidgets version to use')
 
@@ -29,3 +30,4 @@ option('update_url', type: 'string', value: '/trunk', description: 'Base path to
 
 option('build_osx_bundle', type: 'boolean', value: 'false', description: 'Package Aegisub.app on OSX')
 option('build_appimage', type: 'boolean', value: 'false', description: 'Prepare for AppImage packaging')
+option('depctrl', type: 'feature', description: 'Bundle DependencyControl, copied into the user\'s automation folder on first run (not on Windows)')

@@ -2,7 +2,7 @@ project('Aegisub', ['c', 'cpp'],
         license: 'BSD-3-Clause',
         meson_version: '>=1.0.0',
         default_options: ['cpp_std=c++17', 'buildtype=debugoptimized'],
-        version: '3.2.2')
+        version: '3.4.3')
 
 cmake = import('cmake')
 
@@ -80,10 +80,24 @@ if host_machine.system() == 'darwin'
 elif host_machine.system() != 'windows'
     conf.set('WITH_FONTCONFIG', 1)
     deps += dependency('fontconfig')
+    deps += dependency('freetype2')
+    deps += dependency('harfbuzz')
 endif
 
 cxx = meson.get_compiler('cpp')
 cc = meson.get_compiler('c')
+
+# ccache can cache clang's precompiled headers only without their timestamp
+if cxx.get_id() == 'clang' and get_option('b_pch')
+    add_project_arguments('-Xclang', '-fno-pch-timestamp', language: ['c', 'cpp'])
+endif
+# Without precompiled headers (sccache cannot cache MSVC's), their headers are
+# still included first in every file: they include acconf.h
+msvc_syntax = cxx.get_argument_syntax() == 'msvc'
+
+# Boost 1.83 (GIL) code that clang >= 19 rejects by default
+add_project_arguments(cxx.get_supported_arguments('-Wno-missing-template-arg-list-after-template-kw'), language: 'cpp')
+
 deps += cc.find_library('m', required: false)
 deps += cc.find_library('dl', required: false)
 
@@ -128,17 +142,17 @@ wx_minver = '>=' + get_option('wx_version')
 if host_machine.system() == 'darwin'
     wx_minver = '>=3.1.0'
 endif
-wx_dep = dependency('wxWidgets', version: wx_minver,
-                    required: false,
-                    modules: ['std', 'stc', 'gl'])
+if get_option('local_wx')
+    wx_dep = dependency('', required: false)
+else
+    wx_dep = dependency('wxWidgets', version: wx_minver,
+                        required: false,
+                        modules: ['std', 'stc', 'gl'])
+endif
 
 if wx_dep.found()
     deps += wx_dep
 else
-    build_shared = true
-    if get_option('default_library') == 'static'
-        build_shared = false
-    endif
     build_type = 'Release'
     if get_option('buildtype') == 'debug'
         build_type = 'Debug'
@@ -149,37 +163,41 @@ else
     opt_var.add_cmake_defines({
         'wxBUILD_INSTALL': false,
         'wxBUILD_PRECOMP': 'OFF',       # otherwise breaks project generation w/ meson
-        'wxBUILD_SHARED': build_shared,
+        'wxBUILD_SHARED': false,        # not installed: linked into the executables
 
         'wxUSE_WEBVIEW': false,         # breaks build on linux
         'wxUSE_REGEX': 'builtin',
         'CMAKE_BUILD_TYPE': build_type,
         'wxUSE_IMAGE': true,
-        'wxBUILD_MONOLITHIC': true      # otherwise breaks project generation w/ meson
+        'wxBUILD_MONOLITHIC': true,     # otherwise breaks project generation w/ meson
+        'CMAKE_POLICY_VERSION_MINIMUM': '3.5'  # Some libraries bundled with wx ask for CMake < 3.5, which CMake >= 4 rejects
     })
-
-    if get_option('wx_version').version_compare('>=3.3.0')
-        wx = cmake.subproject('wxWidgets-master', options: opt_var)
-    else
-        wx = cmake.subproject('wxWidgets', options: opt_var)
+    if host_machine.system() == 'darwin'
+        # The libpng bundled with wx has included <fp.h>, which current macOS SDKs lack
+        opt_var.add_cmake_defines({'wxUSE_LIBPNG': 'sys'})
     endif
+
+    wx = cmake.subproject('wxWidgets', options: opt_var)
 
     deps += [
         wx.dependency('wxmono'),
         wx.dependency('wxregex'),
-        wx.dependency('wxscintilla')
+        wx.dependency('wxscintilla'),
+        wx.dependency('wxlexilla')
     ]
 
-    if get_option('wx_version').version_compare('>=3.3.0')
-        deps += [
-            wx.dependency('wxlexilla')
-        ]
-    endif
-
-    if host_machine.system() == 'windows' or host_machine.system() == 'darwin'
+    if host_machine.system() == 'windows'
         deps += [
             wx.dependency('wxpng'),
         ]
+    elif host_machine.system() == 'darwin'
+        deps += dependency('libpng')
+    else
+        # Meson drops these from the static wxmono's link arguments
+        deps += dependency('gtk+-3.0')
+        foreach name: ['egl', 'wayland-egl', 'wayland-client']
+            deps += dependency(name, required: false)
+        endforeach
     endif
 
     if host_machine.system() == 'windows'
@@ -432,6 +450,15 @@ endif
 aegisub_cpp_pch = ['src/include/agi_pre.h']
 aegisub_c_pch = ['src/include/agi_pre_c.h']
 
+aegisub_pch_kwargs = {}
+if not get_option('b_pch')
+    pre = meson.current_source_dir() / 'src/include'
+    aegisub_pch_kwargs = {
+        'cpp_args': msvc_syntax ? ['/FI' + (pre / 'agi_pre.h')] : ['-include', pre / 'agi_pre.h'],
+        'c_args': msvc_syntax ? ['/FI' + (pre / 'agi_pre_c.h')] : ['-include', pre / 'agi_pre_c.h'],
+    }
+endif
+
 link_args = []
 link_depends = []
 if host_machine.system() == 'windows'
@@ -440,14 +467,39 @@ if host_machine.system() == 'windows'
     link_depends += manifest_file
 endif
 
-aegisub = executable('aegisub', aegisub_src, version_h, acconf, resrc,
-                     link_with: [libresrc, libluabins, libaegisub],
+aegisub_inc = [libaegisub_inc, libresrc_inc, version_inc, deps_inc, include_directories('src')]
+
+# Linked whole: some parts only register themselves from static initializers
+aegisub_core = static_library('aegisub_core', aegisub_src, version_h, acconf, resrc,
+                              link_with: [libresrc, libluabins, libaegisub],
+                              include_directories: aegisub_inc,
+                              cpp_pch: aegisub_cpp_pch,
+                              c_pch: aegisub_c_pch,
+                              dependencies: deps,
+                              kwargs: aegisub_pch_kwargs)
+
+# The precompiled header defines WIN32_LEAN_AND_MEAN before windows.h
+aegisub = executable('aegisub', 'src/gui_main.cpp', aegisub_res,
+                     link_whole: aegisub_core,
+                     cpp_pch: aegisub_cpp_pch,
                      link_args: link_args,
                      link_depends: link_depends,
-                     include_directories: [libaegisub_inc, libresrc_inc, version_inc, deps_inc, include_directories('src')],
-                     cpp_pch: aegisub_cpp_pch,
-                     c_pch: aegisub_c_pch,
+                     include_directories: aegisub_inc,
                      install: true,
                      install_dir: bindir,
                      dependencies: deps,
-                     win_subsystem: 'windows')
+                     win_subsystem: 'windows',
+                     kwargs: aegisub_pch_kwargs)
+
+# Only the headers: the code of the generated resources is in aegisub_core
+aegisub_cli = executable('aegisub-cli', 'src/cli/aegisub_cli.cpp', version_h, acconf, resrc[0][1], resrc[1][1], aegisub_res,
+                         link_whole: aegisub_core,
+                         cpp_pch: aegisub_cpp_pch,
+                         link_args: link_args,
+                         link_depends: link_depends,
+                         include_directories: aegisub_inc,
+                         install: host_machine.system() == 'windows',
+                         install_dir: bindir,
+                         dependencies: deps,
+                         win_subsystem: 'console',
+                         kwargs: aegisub_pch_kwargs)

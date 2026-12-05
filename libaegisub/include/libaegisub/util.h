@@ -35,15 +35,16 @@ namespace agi { namespace util {
 	/// @return The strftime-formatted string
 	std::string strftime(const char *fmt, const tm *tmptr = nullptr);
 
-	/// Case-insensitive find with proper case folding
+	/// Find that can ignore case and/or diacritics, like a browser's find in page
 	/// @param haystack String to search
 	/// @param needle String to look for
-	/// @return make_pair(-1,-1) if `needle` could not be found, or a range equivalent to `needle` in `haystack` if it could
+	/// @param ignore_case Use full case folding (so "ß" matches "ss")
+	/// @param ignore_diacritics Ignore combining marks, so that "nao" matches "não"
+	/// @return make_pair(-1,-1) if `needle` could not be found, or the matching byte range in `haystack`
 	///
-	/// `needle` and `haystack` must both be in Normalization Form D. The size
-	/// of the match might be different from the size of `needle`, since it's
-	/// based on the unfolded length.
-	std::pair<size_t, size_t> ifind(std::string const& haystack, std::string const& needle);
+	/// The size of the match may differ from the size of `needle`. A match
+	/// never starts or ends inside a character of `haystack`.
+	std::pair<size_t, size_t> loose_find(std::string const& haystack, std::string const& needle, bool ignore_case, bool ignore_diacritics);
 
 	class tagless_find_helper {
 		std::vector<std::pair<size_t, size_t>> blocks;

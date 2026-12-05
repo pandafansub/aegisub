@@ -19,6 +19,7 @@
         { "command" : "edit/line/recombine" },
         {},
         { "command" : "audio/save/clip" },
+        { "command" : "audio/speech_to_text" },
         {},
         { "command" : "grid/fold/create" },
         { "command" : "grid/fold/toggle" },
@@ -56,6 +57,8 @@
         { "command" : "subtitle/properties" },
         { "command" : "subtitle/attachment" },
         { "command" : "tool/font_collector" },
+        {},
+        { "submenu" : "main/file/backup", "text" : "&Backup" },
         {},
         { "command" : "app/new_window" },
         { "command" : "app/exit", "special" : "exit" }
@@ -168,6 +171,9 @@
         { "submenu" : "main/video/set zoom", "text" : "Set &Zoom" },
         { "submenu" : "main/video/override ar", "text" : "Override &AR" },
         { "command" : "video/show_overscan" },
+        { "command" : "video/rulers" },
+        { "command" : "video/snap" },
+        { "command" : "video/guides/clear" },
         { "command" : "video/pan_reset" },
         {},
         { "command" : "video/jump" },
@@ -190,12 +196,18 @@
         { "command" : "audio/open" },
         { "command" : "audio/open/video" },
         { "command" : "audio/close" },
+        { "command" : "audio/extract_vocals" },
+        { "command" : "audio/speech_to_text" },
         { "recent" : "Audio" },
         {},
         { "command" : "audio/view/spectrum" },
         { "command" : "audio/view/waveform" },
         { "command" : "audio/open/blank" },
         { "command" : "audio/open/noise" }
+    ],
+    "main/file/backup" : [
+        { "command" : "tool/restore" },
+        { "command" : "tool/backup" }
     ],
     "main/view" : [
         { "command" : "app/language" },
@@ -234,6 +246,10 @@
         { "command" : "video/frame/copy/subs" },
         {},
         { "command" : "video/copy_coordinates" },
-        { "command" : "video/pan_reset" }
+        { "command" : "video/pan_reset" },
+        {},
+        { "command" : "video/rulers" },
+        { "command" : "video/snap" },
+        { "command" : "video/guides/clear" }
     ]
 }

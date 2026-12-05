@@ -21,7 +21,7 @@
 #include <libaegisub/exception.h>
 #include <libaegisub/util.h>
 
-#include <wx/combobox.h>
+#include <wx/ctrlsub.h>
 #include <wx/spinctrl.h>
 #include <wx/textctrl.h>
 
@@ -169,27 +169,20 @@ bool DoubleSpinValidator::TransferFromWindow() {
 }
 
 int EnumBinderBase::Get() {
-	if (auto rb = dynamic_cast<wxRadioBox*>(GetWindow()))
-		return rb->GetSelection();
-	if (auto rb = dynamic_cast<wxComboBox*>(GetWindow()))
-		return rb->GetSelection();
+	if (auto list = dynamic_cast<wxItemContainerImmutable*>(GetWindow()))
+		return list->GetSelection();
 	throw agi::InternalError("Control type not supported by EnumBinder");
 }
 
 void EnumBinderBase::Set(int value) {
-	if (auto rb = dynamic_cast<wxRadioBox*>(GetWindow()))
-		rb->SetSelection(value);
-	else if (auto rb = dynamic_cast<wxComboBox*>(GetWindow()))
-		rb->SetSelection(value);
+	if (auto list = dynamic_cast<wxItemContainerImmutable*>(GetWindow()))
+		list->SetSelection(value);
 	else
 		throw agi::InternalError("Control type not supported by EnumBinder");
 }
 
 bool StringBinder::TransferFromWindow() {
-	wxWindow *window = GetWindow();
-	if (wxTextCtrl *ctrl = dynamic_cast<wxTextCtrl*>(window))
-		*value = from_wx(ctrl->GetValue());
-	else if (wxComboBox *ctrl = dynamic_cast<wxComboBox*>(window))
+	if (wxTextEntry *ctrl = dynamic_cast<wxTextEntry*>(GetWindow()))
 		*value = from_wx(ctrl->GetValue());
 	else
 		throw agi::InternalError("Unsupported control type");
@@ -197,10 +190,7 @@ bool StringBinder::TransferFromWindow() {
 }
 
 bool StringBinder::TransferToWindow() {
-	wxWindow *window = GetWindow();
-	if (wxTextCtrl *ctrl = dynamic_cast<wxTextCtrl*>(window))
-		ctrl->SetValue(to_wx(*value));
-	else if (wxComboBox *ctrl = dynamic_cast<wxComboBox*>(window))
+	if (wxTextEntry *ctrl = dynamic_cast<wxTextEntry*>(GetWindow()))
 		ctrl->SetValue(to_wx(*value));
 	else
 		throw agi::InternalError("Unsupported control type");

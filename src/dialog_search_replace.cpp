@@ -20,6 +20,7 @@
 ///
 
 #include "dialog_search_replace.h"
+#include "combo_box.h"
 
 #include "compat.h"
 #include "dialog_manager.h"
@@ -35,7 +36,6 @@
 
 #include <wx/button.h>
 #include <wx/checkbox.h>
-#include <wx/combobox.h>
 #include <wx/radiobox.h>
 #include <wx/msgdlg.h>
 #include <wx/sizer.h>
@@ -61,15 +61,16 @@ DialogSearchReplace<has_replace>::DialogSearchReplace(agi::Context* c)
 	settings->ignore_comments = OPT_GET("Tool/Search Replace/Skip Comments")->GetBool();
 	settings->skip_tags = OPT_GET("Tool/Search Replace/Skip Tags")->GetBool();
 	settings->exact_match = false;
+	settings->match_diacritics = OPT_GET("Tool/Search Replace/Match Diacritics")->GetBool();
 
 	auto find_sizer = new wxFlexGridSizer(2, 2, 5, 15);
-	find_edit = new wxComboBox(this, -1, "", wxDefaultPosition, wxSize(300, -1), recent_find, wxCB_DROPDOWN | wxTE_PROCESS_ENTER, StringBinder(&settings->find));
+	find_edit = new ComboBox(this, -1, "", wxDefaultPosition, wxSize(300, -1), recent_find, wxCB_DROPDOWN | wxTE_PROCESS_ENTER, StringBinder(&settings->find));
 	find_edit->SetMaxLength(0);
 	find_sizer->Add(new wxStaticText(this, -1, _("Find what:")), wxSizerFlags().Center().Left());
 	find_sizer->Add(find_edit);
 
 	if (has_replace) {
-		replace_edit = new wxComboBox(this, -1, "", wxDefaultPosition, wxSize(300, -1), lagi_MRU_wxAS("Replace"), wxCB_DROPDOWN | wxTE_PROCESS_ENTER, StringBinder(&settings->replace_with));
+		replace_edit = new ComboBox(this, -1, "", wxDefaultPosition, wxSize(300, -1), lagi_MRU_wxAS("Replace"), wxCB_DROPDOWN | wxTE_PROCESS_ENTER, StringBinder(&settings->replace_with));
 		replace_edit->SetMaxLength(0);
 		find_sizer->Add(new wxStaticText(this, -1, _("Replace with:")), wxSizerFlags().Center().Left());
 		find_sizer->Add(replace_edit);
@@ -77,6 +78,7 @@ DialogSearchReplace<has_replace>::DialogSearchReplace(agi::Context* c)
 
 	auto options_sizer = new wxBoxSizer(wxVERTICAL);
 	options_sizer->Add(new wxCheckBox(this, -1, _("&Match case"), wxDefaultPosition, wxDefaultSize, 0, wxGenericValidator(&settings->match_case)), wxSizerFlags().Border(wxBOTTOM));
+	options_sizer->Add(new wxCheckBox(this, -1, _("Match &diacritics"), wxDefaultPosition, wxDefaultSize, 0, wxGenericValidator(&settings->match_diacritics)), wxSizerFlags().Border(wxBOTTOM));
 	options_sizer->Add(new wxCheckBox(this, -1, _("&Use regular expressions"), wxDefaultPosition, wxDefaultSize, 0, wxGenericValidator(&settings->use_regex)), wxSizerFlags().Border(wxBOTTOM));
 	options_sizer->Add(new wxCheckBox(this, -1, _("&Skip Comments"), wxDefaultPosition, wxDefaultSize, 0, wxGenericValidator(&settings->ignore_comments)), wxSizerFlags().Border(wxBOTTOM));
 	options_sizer->Add(new wxCheckBox(this, -1, _("S&kip Override Tags"), wxDefaultPosition, wxDefaultSize, 0, wxGenericValidator(&settings->skip_tags)));
@@ -150,6 +152,7 @@ void DialogSearchReplace<has_replace>::FindReplace(bool (SearchReplaceEngine::*f
 		config::mru->Add("Replace", settings->replace_with);
 
 	OPT_SET("Tool/Search Replace/Match Case")->SetBool(settings->match_case);
+	OPT_SET("Tool/Search Replace/Match Diacritics")->SetBool(settings->match_diacritics);
 	OPT_SET("Tool/Search Replace/RegExp")->SetBool(settings->use_regex);
 	OPT_SET("Tool/Search Replace/Skip Comments")->SetBool(settings->ignore_comments);
 	OPT_SET("Tool/Search Replace/Skip Tags")->SetBool(settings->skip_tags);
@@ -159,7 +162,7 @@ void DialogSearchReplace<has_replace>::FindReplace(bool (SearchReplaceEngine::*f
 	UpdateDropDowns();
 }
 
-void update_mru(wxComboBox *cb, const char *mru_name) {
+void update_mru(ComboBox *cb, const char *mru_name) {
 	cb->Freeze();
 	cb->Clear();
 	cb->Append(lagi_MRU_wxAS(mru_name));

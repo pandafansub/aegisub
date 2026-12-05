@@ -15,6 +15,7 @@
 // Aegisub Project http://www.aegisub.org/
 
 #include "colour_button.h"
+#include "combo_box.h"
 #include "compat.h"
 #include "format.h"
 #include "help_button.h"
@@ -27,7 +28,6 @@
 #include <libaegisub/color.h>
 
 #include <wx/checkbox.h>
-#include <wx/combobox.h>
 #include <wx/dialog.h>
 #include <wx/sizer.h>
 #include <wx/spinctrl.h>
@@ -86,8 +86,8 @@ wxSpinCtrl *spin_ctrl(wxWindow *parent, int min, int max, int *value) {
 	return ctrl;
 }
 
-wxComboBox *resolution_shortcuts(wxWindow *parent, int width, int height) {
-	wxComboBox *ctrl = new wxComboBox(parent, -1, "", wxDefaultPosition, wxDefaultSize, 0, nullptr, wxCB_READONLY);
+ComboBox *resolution_shortcuts(wxWindow *parent, int width, int height) {
+	ComboBox *ctrl = new ComboBox(parent, -1, "", wxDefaultPosition, wxDefaultSize, 0, nullptr, wxCB_READONLY);
 
 	for (auto const& res : resolutions) {
 		ctrl->Append(res.name);

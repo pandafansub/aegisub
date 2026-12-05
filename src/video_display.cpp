@@ -33,6 +33,7 @@
 ///
 
 #include "video_display.h"
+#include "combo_box.h"
 
 #include "ass_file.h"
 #include "async_video_provider.h"
@@ -51,10 +52,15 @@
 #include "video_controller.h"
 #include "visual_tool.h"
 
+#include <libaegisub/log.h>
 #include <libaegisub/make_unique.h>
+#include <libaegisub/util.h>
 
 #include <algorithm>
-#include <wx/combobox.h>
+#include <boost/algorithm/string/classification.hpp>
+#include <boost/algorithm/string/split.hpp>
+#include <cmath>
+#include <cstdint>
 #include <wx/menu.h>
 #include <wx/textctrl.h>
 #include <wx/toolbar.h>
@@ -68,6 +74,86 @@
 /// Attribute list for gl canvases; set the canvases to doublebuffered rgba with an 8 bit stencil buffer
 int attribList[] = { WX_GL_RGBA , WX_GL_DOUBLEBUFFER, WX_GL_STENCIL_SIZE, 8, 0 };
 
+#ifdef __WXMSW__
+/// Turn off vsync for the current context. On some Windows/driver setups buffer
+/// swaps wait for the display refresh, and the redraws triggered by mouse
+/// movement over the video then delay WM_TIMER by hundreds of milliseconds.
+/// Port of TypesettingTools/Aegisub#748.
+static bool DisableVSync() {
+	auto address = wglGetProcAddress("wglSwapIntervalEXT");
+	// Some drivers return these values instead of null for missing functions
+	auto value = reinterpret_cast<std::intptr_t>(address);
+	if (value == 0 || value == 1 || value == 2 || value == 3 || value == -1)
+		return false;
+
+	using SwapIntervalFunction = BOOL (WINAPI *)(int);
+	return reinterpret_cast<SwapIntervalFunction>(address)(0) != FALSE;
+}
+#elif defined(__WXGTK__)
+#include <cstring>
+#include <dlfcn.h>
+
+/// wxGTK uses EGL (wx >= 3.2 on Wayland) or GLX: looked up at run time so that
+/// neither has to be linked
+template<typename Function>
+static Function GetSymbol(const char *name) {
+	return reinterpret_cast<Function>(dlsym(RTLD_DEFAULT, name));
+}
+
+static bool HasExtension(const char *list, const char *name) {
+	if (!list) return false;
+	size_t len = strlen(name);
+	for (const char *p = list; (p = strstr(p, name)); p += len) {
+		if ((p == list || p[-1] == ' ') && (p[len] == ' ' || p[len] == '\0'))
+			return true;
+	}
+	return false;
+}
+
+static bool DisableVSync() {
+	auto egl_get_current_context = GetSymbol<void *(*)()>("eglGetCurrentContext");
+	if (egl_get_current_context && egl_get_current_context()) {
+		auto egl_get_current_display = GetSymbol<void *(*)()>("eglGetCurrentDisplay");
+		auto egl_swap_interval = GetSymbol<unsigned (*)(void *, int)>("eglSwapInterval");
+		return egl_get_current_display && egl_swap_interval
+			&& egl_swap_interval(egl_get_current_display(), 0);
+	}
+
+	auto glx_get_current_context = GetSymbol<void *(*)()>("glXGetCurrentContext");
+	auto glx_get_current_display = GetSymbol<void *(*)()>("glXGetCurrentDisplay");
+	auto glx_get_current_drawable = GetSymbol<unsigned long (*)()>("glXGetCurrentDrawable");
+	auto glx_query_extensions = GetSymbol<const char *(*)(void *, int)>("glXQueryExtensionsString");
+	auto glx_get_proc_address = GetSymbol<void *(*)(const unsigned char *)>("glXGetProcAddressARB");
+	auto x_default_screen = GetSymbol<int (*)(void *)>("XDefaultScreen");
+	if (!glx_get_current_context || !glx_get_current_display || !glx_get_current_drawable ||
+		!glx_query_extensions || !glx_get_proc_address || !x_default_screen ||
+		!glx_get_current_context())
+		return false;
+
+	void *display = glx_get_current_display();
+	const char *extensions = glx_query_extensions(display, x_default_screen(display));
+
+	// The function pointers are only valid if the extension is supported
+	if (HasExtension(extensions, "GLX_EXT_swap_control")) {
+		using SwapIntervalEXT = void (*)(void *, unsigned long, int);
+		auto swap_interval = reinterpret_cast<SwapIntervalEXT>(
+			glx_get_proc_address(reinterpret_cast<const unsigned char *>("glXSwapIntervalEXT")));
+		if (swap_interval) {
+			swap_interval(display, glx_get_current_drawable(), 0);
+			return true;
+		}
+	}
+	if (HasExtension(extensions, "GLX_MESA_swap_control")) {
+		using SwapIntervalMESA = int (*)(unsigned);
+		auto swap_interval = reinterpret_cast<SwapIntervalMESA>(
+			glx_get_proc_address(reinterpret_cast<const unsigned char *>("glXSwapIntervalMESA")));
+		if (swap_interval)
+			return swap_interval(0) == 0;
+	}
+	return false;
+}
+#endif
+
 /// An OpenGL error occurred while uploading or displaying a frame
 class OpenGlException final : public agi::Exception {
 public:
@@ -78,7 +164,7 @@ public:
 
 #define E(cmd) cmd; if (GLenum err = glGetError()) throw OpenGlException(#cmd, err)
 
-VideoDisplay::VideoDisplay(wxToolBar *toolbar, bool freeSize, wxComboBox *zoomBox, wxWindow *parent, agi::Context *c)
+VideoDisplay::VideoDisplay(wxToolBar *toolbar, bool freeSize, ComboBox *zoomBox, wxWindow *parent, agi::Context *c)
 : wxGLCanvas(parent, -1, attribList)
 , autohideTools(OPT_GET("Tool/Visual/Autohide"))
 , con(c)
@@ -103,7 +189,10 @@ VideoDisplay::VideoDisplay(wxToolBar *toolbar, bool freeSize, wxComboBox *zoomBo
 	connections = agi::signal::make_vector({
 		con->project->AddVideoProviderListener(&VideoDisplay::UpdateSize, this),
 		con->videoController->AddARChangeListener(&VideoDisplay::UpdateSize, this),
+		con->ass->AddCommitListener(&VideoDisplay::OnCommit, this),
+		OPT_SUB("Colour/Visual Tools/Guides", [=](agi::OptionValue const&) { ViewChanged(); Render(); }),
 	});
+	LoadGuides();
 
 	Bind(wxEVT_PAINT, std::bind(&VideoDisplay::Render, this));
 	Bind(wxEVT_SIZE, &VideoDisplay::OnSizeEvent, this);
@@ -142,10 +231,19 @@ bool VideoDisplay::InitContext() {
 	if (GetClientSize() == wxSize(0, 0))
 		return false;
 
-	if (!glContext)
-		glContext = agi::make_unique<wxGLContext>(this);
+	if (glContext)
+		return SetCurrent(*glContext);
 
-	SetCurrent(*glContext);
+	auto context = agi::make_unique<wxGLContext>(this);
+	if (!context->IsOK())
+		return false;
+	if (!SetCurrent(*context))
+		return false;
+	glContext = std::move(context);
+#if defined(__WXMSW__) || defined(__WXGTK__)
+	if (!DisableVSync())
+		LOG_W("video/display") << "Could not disable vertical synchronization";
+#endif
 	return true;
 }
 
@@ -218,6 +316,9 @@ void VideoDisplay::Render() try {
 			DrawOverscanMask(0.033f, 0.035f);
 		}
 	}
+
+	if (OPT_GET("Video/Rulers")->GetBool())
+		DrawGuides();
 
 	if ((mouse_pos || !autohideTools->GetBool()) && tool)
 		tool->Draw();
@@ -317,6 +418,7 @@ void VideoDisplay::PositionVideo() {
 		tool->SetDisplayArea(viewport_left / scale_factor, viewport_top / scale_factor,
 		                     viewport_width / scale_factor, viewport_height / scale_factor);
 	}
+	ViewChanged();
 	Render();
 }
 
@@ -386,9 +488,11 @@ void VideoDisplay::OnMouseEvent(wxMouseEvent& event) {
 		pan_last_pos = event.GetPosition();
 
 		PositionVideo();
-    }
+	}
 
-	///
+	ViewChanged();
+	if (HandleGuideMouse(event))
+		return;
 
 	if (tool)
 		tool->OnMouseEvent(event);
@@ -396,6 +500,11 @@ void VideoDisplay::OnMouseEvent(wxMouseEvent& event) {
 
 void VideoDisplay::OnMouseLeave(wxMouseEvent& event) {
 	mouse_pos = Vector2D();
+	ViewChanged();
+	if (guide_hover_axis >= 0 && guide_drag.first < 0) {
+		SetCursor(cursor_before_guide);
+		guide_hover_axis = -1;
+	}
 	if (tool)
 		tool->OnMouseEvent(event);
 }
@@ -535,4 +644,213 @@ void VideoDisplay::Unload() {
 	tool.reset();
 	glContext.reset();
 	pending_frame.reset();
+}
+
+void VideoDisplay::OnCommit(int type) {
+	if (type == AssFile::COMMIT_NEW)
+		LoadGuides();
+	else if (type & AssFile::COMMIT_SCRIPTINFO)
+		ViewChanged();
+}
+
+void VideoDisplay::LoadGuides() {
+	guides[0].clear();
+	guides[1].clear();
+	guide_drag = {-1, 0};
+
+	std::vector<std::string> tokens;
+	boost::split(tokens, con->ass->Properties.video_guides, boost::is_any_of(";"));
+	for (auto const& token : tokens) {
+		double value;
+		if (token.size() > 1 && (token[0] == 'x' || token[0] == 'y') && agi::util::try_parse(token.substr(1), &value))
+			guides[token[0] == 'y'].push_back(value);
+	}
+	ViewChanged();
+	Render();
+}
+
+void VideoDisplay::SaveGuides() {
+	std::string value;
+	for (int axis : {0, 1}) {
+		for (double guide : guides[axis]) {
+			if (!value.empty()) value += ';';
+			value += (axis ? 'y' : 'x') + float_to_string(guide);
+		}
+	}
+	con->ass->Properties.video_guides = value;
+}
+
+int VideoDisplay::ScriptResolution(int axis) const {
+	int script_w, script_h;
+	con->ass->GetResolution(script_w, script_h);
+	return axis ? script_h : script_w;
+}
+
+double VideoDisplay::WindowToScript(int axis, double window) const {
+	double pos = double(axis ? viewport_top : viewport_left) / scale_factor;
+	double size = double(axis ? viewport_height : viewport_width) / scale_factor;
+	return size > 0 ? (window - pos) * ScriptResolution(axis) / size : 0;
+}
+
+double VideoDisplay::ScriptToWindow(int axis, double script) const {
+	double pos = double(axis ? viewport_top : viewport_left) / scale_factor;
+	double size = double(axis ? viewport_height : viewport_width) / scale_factor;
+	return script * size / ScriptResolution(axis) + pos;
+}
+
+void VideoDisplay::DrawGuides() const {
+	int client_w, client_h;
+	GetClientSize(&client_w, &client_h);
+
+	OpenGLWrapper gl;
+	auto draw = [&](int axis, double value) {
+		double pos = std::floor(ScriptToWindow(axis, value)) + .5;
+		if (axis)
+			gl.DrawLine(Vector2D(0, pos), Vector2D(client_w, pos));
+		else
+			gl.DrawLine(Vector2D(pos, 0), Vector2D(pos, client_h));
+	};
+
+	// A light line on a dark one, to stand out on any picture
+	const wxColour colour = to_wx(OPT_GET("Colour/Visual Tools/Guides")->GetColor());
+	for (auto const& pass : {std::make_pair(*wxBLACK, 3), std::make_pair(colour, 1)}) {
+		gl.SetLineColour(pass.first, pass.second > 1 ? .6f : 1.f, pass.second);
+		for (int axis : {0, 1})
+			for (double value : guides[axis])
+				draw(axis, value);
+	}
+
+	// What the handle being dragged snapped to
+	for (auto const& pass : {std::make_pair(*wxBLACK, 4), std::make_pair(wxColour(255, 0, 128), 2)}) {
+		gl.SetLineColour(pass.first, 1.f, pass.second);
+		for (int axis : {0, 1})
+			if (is_snapped[axis])
+				draw(axis, snapped[axis]);
+	}
+}
+
+Vector2D VideoDisplay::Snap(Vector2D point, bool x, bool y, std::vector<double> const offsets[2]) {
+	is_snapped[0] = is_snapped[1] = false;
+	if (!OPT_GET("Video/Rulers")->GetBool() || !OPT_GET("Video/Snap")->GetBool())
+		return point;
+
+	double coords[] = {point.X(), point.Y()};
+	const bool axes[] = {x, y};
+	for (int axis : {0, 1}) {
+		if (!axes[axis]) continue;
+		const double size = ScriptResolution(axis);
+		std::vector<double> targets = guides[axis];
+		targets.insert(targets.end(), {0., size / 2, size});
+
+		double best = 8; // pixels
+		double snapped_offset = 0;
+		for (double target : targets) {
+			for (double offset : offsets[axis]) {
+				const double distance = std::abs(ScriptToWindow(axis, target) - (coords[axis] + offset));
+				if (distance <= best) {
+					best = distance;
+					snapped[axis] = target;
+					snapped_offset = offset;
+					is_snapped[axis] = true;
+				}
+			}
+		}
+		if (!is_snapped[axis]) continue;
+		coords[axis] = ScriptToWindow(axis, snapped[axis]) - snapped_offset;
+		// Snapped by another point than itself (the text's edge): keep it on a
+		// whole script coordinate rather than give it the edge's fraction
+		if (snapped_offset != 0)
+			coords[axis] = ScriptToWindow(axis, std::round(WindowToScript(axis, coords[axis])));
+	}
+	return Vector2D(coords[0], coords[1]);
+}
+
+void VideoDisplay::EndSnap() {
+	if (!is_snapped[0] && !is_snapped[1]) return;
+	is_snapped[0] = is_snapped[1] = false;
+	Render();
+}
+
+std::pair<int, size_t> VideoDisplay::GuideAt(Vector2D point) const {
+	std::pair<int, size_t> found{-1, 0};
+	double best = 4; // pixels
+	for (int axis : {0, 1}) {
+		for (size_t i = 0; i < guides[axis].size(); ++i) {
+			double distance = std::abs(ScriptToWindow(axis, guides[axis][i]) - (axis ? point.Y() : point.X()));
+			if (distance <= best) {
+				best = distance;
+				found = {axis, i};
+			}
+		}
+	}
+	return found;
+}
+
+bool VideoDisplay::HandleGuideMouse(wxMouseEvent& event) {
+	Vector2D pos = event.GetPosition();
+	if (guide_drag.first >= 0) {
+		int axis = guide_drag.first;
+		if (event.LeftIsDown()) {
+			MoveGuide(axis, guide_drag.second, axis ? pos.Y() : pos.X());
+			return true;
+		}
+		// Dropped out of the display, e.g. back on a ruler: remove it
+		bool outside = !GetClientRect().Contains(event.GetPosition());
+		auto drag = guide_drag;
+		guide_drag = {-1, 0};
+		if (HasCapture())
+			ReleaseMouse();
+		EndGuideMove(drag.first, drag.second, outside);
+		return true;
+	}
+
+	if (!OPT_GET("Video/Rulers")->GetBool() || panning)
+		return false;
+
+	// The visual tool's handles take precedence
+	auto hover = tool && tool->IsHoveringFeature() ? std::make_pair(-1, size_t(0)) : GuideAt(pos);
+	if (hover.first != guide_hover_axis) {
+		if (guide_hover_axis < 0)
+			cursor_before_guide = GetCursor();
+		SetCursor(hover.first < 0 ? cursor_before_guide : wxCursor(hover.first ? wxCURSOR_SIZENS : wxCURSOR_SIZEWE));
+		guide_hover_axis = hover.first;
+	}
+
+	if (hover.first >= 0 && event.LeftDown()) {
+		guide_drag = hover;
+		CaptureMouse();
+		return true;
+	}
+	return false;
+}
+
+size_t VideoDisplay::AddGuide(int axis, double script) {
+	guides[axis].push_back(std::round(script));
+	ViewChanged();
+	Render();
+	return guides[axis].size() - 1;
+}
+
+void VideoDisplay::MoveGuide(int axis, size_t index, double window) {
+	if (index >= guides[axis].size()) return;
+	guides[axis][index] = std::round(WindowToScript(axis, window));
+	ViewChanged();
+	Render();
+}
+
+void VideoDisplay::EndGuideMove(int axis, size_t index, bool remove) {
+	if (remove && index < guides[axis].size())
+		guides[axis].erase(guides[axis].begin() + index);
+	SaveGuides();
+	ViewChanged();
+	Render();
+}
+
+void VideoDisplay::ClearGuides() {
+	guides[0].clear();
+	guides[1].clear();
+	guide_drag = {-1, 0};
+	SaveGuides();
+	ViewChanged();
+	Render();
 }

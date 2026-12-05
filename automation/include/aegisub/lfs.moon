@@ -20,8 +20,10 @@ check = require 'aegisub.argcheck'
 ffi = require 'ffi'
 ffi_util = require 'aegisub.ffi'
 
+-- dir_free and dir_close have no error parameter
 for k, v in pairs impl
-  impl[k] = ffi_util.err_arg_to_multiple_return v
+  unless k == 'dir_free' or k == 'dir_close'
+    impl[k] = ffi_util.err_arg_to_multiple_return v
 
 string_ret = (f) -> (...) ->
   res, err = f ...
@@ -56,7 +58,7 @@ attributes = check'string ?string' (path, field) ->
 
 class dir_iter
   new: (iter) =>
-    @iter = ffi.gc iter, -> impl.dir_free iter
+    @iter = ffi.gc iter, impl.dir_free
   close: =>
     impl.dir_close @iter
   next: =>
@@ -67,7 +69,7 @@ class dir_iter
 dir = check'string' (path) ->
   obj, err = impl.dir_new path
   if err
-    error 2, err
+    error err, 2
   iter = dir_iter obj
   iter.next, iter
 

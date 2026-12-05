@@ -104,6 +104,7 @@ namespace Automation4 {
 
 	class BackgroundScriptRunner {
 		std::unique_ptr<DialogProgress> impl;
+		std::string title;
 
 	public:
 		wxWindow *GetParentWindow() const;

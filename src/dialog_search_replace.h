@@ -26,18 +26,18 @@
 namespace agi { struct Context; }
 class SearchReplaceEngine;
 struct SearchReplaceSettings;
-class wxComboBox;
+class ComboBox;
 
 template<bool has_replace>
 class DialogSearchReplace final : public wxDialog {
 	agi::Context *c;
 	std::unique_ptr<SearchReplaceSettings> settings;
-	wxComboBox *replace_edit;
+	ComboBox *replace_edit;
 
 	void UpdateDropDowns();
 	void FindReplace(bool (SearchReplaceEngine::*func)());
 
 public:
-	wxComboBox *find_edit;
+	ComboBox *find_edit;
 	DialogSearchReplace(agi::Context* c);
 };

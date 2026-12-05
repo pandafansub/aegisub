@@ -18,6 +18,8 @@
 
 #include "preferences.h"
 
+#include "combo_box.h"
+
 #include "ass_style_storage.h"
 #include "audio_provider_factory.h"
 #include "audio_renderer_waveform.h"
@@ -43,10 +45,10 @@
 
 #include <libaegisub/hotkey.h>
 
+#include <array>
 #include <unordered_set>
 
 #include <wx/checkbox.h>
-#include <wx/combobox.h>
 #include <wx/event.h>
 #include <wx/listctrl.h>
 #include <wx/msgdlg.h>
@@ -201,6 +203,11 @@ void Video(wxTreebook *book, Preferences *parent) {
 	wxArrayString choice_res(4, cres_arr);
 	p->OptionChoice(resolution, _("Match video resolution on open"), choice_res, "Video/Script Resolution Mismatch");
 
+	auto guides = p->PageSizer(_("Rulers and Guides"));
+	const wxString csnap_arr[] = {_("Text"), _("Anchor"), _("Text and anchor")};
+	wxArrayString choice_snap(3, csnap_arr);
+	p->OptionChoice(guides, _("Snap lines by"), choice_snap, "Video/Snap Mode");
+
 	p->SetSizerAndFit(p->sizer);
 }
 
@@ -314,6 +321,7 @@ void Interface_Colours(wxTreebook *book, Preferences *parent) {
 	p->OptionAdd(visual_tools, _("Secondary Lines"), "Colour/Visual Tools/Lines Secondary");
 	p->OptionAdd(visual_tools, _("Primary Highlight"), "Colour/Visual Tools/Highlight Primary");
 	p->OptionAdd(visual_tools, _("Secondary Highlight"), "Colour/Visual Tools/Highlight Secondary");
+	p->OptionAdd(visual_tools, _("Guides"), "Colour/Visual Tools/Guides");
 
 	// Separate sizer to prevent the colors in the visual tools section from getting resized
 	auto visual_tools_alpha = p->PageSizer(_("Visual Typesetting Tools Alpha"));
@@ -363,6 +371,67 @@ void Automation(wxTreebook *book, Preferences *parent) {
 	p->OptionChoice(general, _("Autoreload on Export"), ar_choice, "Automation/Autoreload Mode");
 
 	p->SetSizerAndFit(p->sizer);
+}
+
+/// AI tools preferences page
+void AI(wxTreebook *book, Preferences *parent) {
+	auto p = new OptionPage(book, parent, _("AI"), OptionPage::PAGE_SUB);
+
+	auto general = p->PageSizer(_("General"));
+	const wxString device_arr[3] = { "Auto", "GPU", "CPU" };
+	p->OptionChoice(general, _("Device"), wxArrayString(3, device_arr), "Tool/AI/Device");
+
+	auto separation = p->PageSizer(_("Vocal Separation"));
+	const wxString model_arr[4] = {
+		"Kim_Vocal_2.onnx",
+		"UVR-MDX-NET-Voc_FT.onnx",
+		"vocals_mel_band_roformer.ckpt",
+		"model_bs_roformer_ep_317_sdr_12.9755.ckpt",
+	};
+	p->OptionChoice(separation, _("Model"), wxArrayString(4, model_arr), "Tool/AI/Separation Model");
+
+	auto speech = p->PageSizer(_("Speech to Text"));
+	const wxString provider_arr[3] = { "Whisper", "Google", "ElevenLabs" };
+	auto provider = p->OptionChoice(speech, _("Provider"), wxArrayString(3, provider_arr), "Tool/AI/Speech/Provider");
+
+	// PageSizer adds the box and then a spacer to the page
+	auto provider_box = [&](wxString const& title) {
+		auto flex = p->PageSizer(title);
+		size_t n = p->sizer->GetItemCount();
+		return std::make_pair(flex, std::make_pair(p->sizer->GetItem(n - 2), p->sizer->GetItem(n - 1)));
+	};
+
+	auto whisper = provider_box("Whisper");
+	const wxString whisper_arr[5] = { "large-v3-turbo", "large-v3", "medium", "small", "base" };
+	p->OptionChoice(whisper.first, _("Model"), wxArrayString(5, whisper_arr), "Tool/AI/Speech/Whisper/Model");
+
+	auto google = provider_box("Google Cloud");
+	p->OptionBrowseFile(google.first, _("Service account key"), "Tool/AI/Speech/Google/Credentials", _("JSON files") + " (*.json)|*.json");
+	p->OptionAdd(google.first, _("Location"), "Tool/AI/Speech/Google/Location");
+	p->OptionAdd(google.first, _("Model"), "Tool/AI/Speech/Google/Model");
+
+	auto elevenlabs = provider_box("ElevenLabs");
+	p->OptionAdd(elevenlabs.first, _("API key"), "Tool/AI/Speech/ElevenLabs/API Key");
+	const wxString elevenlabs_arr[2] = { "scribe_v2", "scribe_v3" };
+	p->OptionChoice(elevenlabs.first, _("Model"), wxArrayString(2, elevenlabs_arr), "Tool/AI/Speech/ElevenLabs/Model");
+
+	// In the order of provider_arr
+	auto show_provider = [=, boxes = std::array<decltype(whisper.second), 3>{whisper.second, google.second, elevenlabs.second}] {
+		int selected = std::max(0, provider->GetSelection());
+		for (int i = 0; i < 3; ++i) {
+			boxes[i].first->Show(i == selected);
+			boxes[i].second->Show(i == selected);
+		}
+		p->Layout();
+		p->FitInside();
+	};
+	provider->Bind(wxEVT_COMBOBOX, [=](wxCommandEvent &evt) {
+		evt.Skip();
+		show_provider();
+	});
+
+	p->SetSizerAndFit(p->sizer);
+	show_provider();
 }
 
 /// Advanced preferences page
@@ -799,6 +868,7 @@ Preferences::Preferences(wxWindow *parent): wxDialog(parent, -1, _("Preferences"
 	new Interface_Hotkeys(book, this);
 	Backup(book, this);
 	Automation(book, this);
+	AI(book, this);
 	Advanced(book, this);
 	Advanced_Audio(book, this);
 	Advanced_Video(book, this);

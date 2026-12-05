@@ -34,6 +34,8 @@
 
 #include "charset_detect.h"
 
+#include "headless.h"
+
 #include "compat.h"
 
 #include <libaegisub/charset.h>
@@ -49,6 +51,9 @@ std::string GetEncoding(agi::fs::path const& filename) {
 	auto encoding = agi::charset::Detect(filename);
 	if (!encoding.empty())
 		return encoding;
+
+	if (headless::Enabled())
+		throw agi::InvalidInputException("could not detect the character set of " + filename.string() + "; give it with --encoding");
 
 	auto choices = agi::charset::GetEncodingsList<wxArrayString>();
 	int choice = wxGetSingleChoiceIndex(

@@ -38,7 +38,7 @@ class SubtitlesPreview;
 class wxArrayString;
 class wxCheckBox;
 class wxChildFocusEvent;
-class wxComboBox;
+class ComboBox;
 class wxCommandEvent;
 class wxRadioBox;
 class wxSpinCtrl;
@@ -70,7 +70,7 @@ class DialogStyleEditor final : public wxDialog {
 	AssStyleStorage *store;
 
 	wxTextCtrl *StyleName;
-	wxComboBox *FontName;
+	ComboBox *FontName;
 	wxCheckBox *BoxBold;
 	wxCheckBox *BoxItalic;
 	wxCheckBox *BoxUnderline;
@@ -78,7 +78,7 @@ class DialogStyleEditor final : public wxDialog {
 	wxSpinCtrl *margin[3];
 	wxRadioBox *Alignment;
 	wxCheckBox *OutlineType;
-	wxComboBox *Encoding;
+	ComboBox *Encoding;
 	wxTextCtrl *PreviewText;
 	SubtitlesPreview *SubsPreview;
 

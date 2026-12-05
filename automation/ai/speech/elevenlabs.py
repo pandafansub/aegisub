@@ -1,0 +1,48 @@
+"""ElevenLabs Speech to Text (Scribe), authenticated with an API key.
+
+Settings:
+    model   "scribe_v2" (default) or "scribe_v3"
+
+The API key comes in ELEVENLABS_API_KEY, which Aegisub sets from its
+preferences, so that it is not in the command line.
+"""
+
+import os
+
+VERSION = 1
+REQUIREMENTS = {"any": ["elevenlabs"]}
+
+
+class Provider:
+    def __init__(self, settings):
+        from elevenlabs.client import ElevenLabs
+        from elevenlabs.core.api_error import ApiError
+
+        # Copying the key from the website often brings spaces or a line break
+        key = os.environ.get("ELEVENLABS_API_KEY", "").strip()
+        if not key:
+            raise RuntimeError("Enter your ElevenLabs API key in Preferences > AI.")
+        self.client = ElevenLabs(api_key=key)
+        self.model = settings.get("model") or "scribe_v2"
+        self.ApiError = ApiError
+
+    def transcribe(self, wav_path, language):
+        options = {"model_id": self.model, "tag_audio_events": False, "timestamps_granularity": "none"}
+        if language and language != "auto":
+            # BCP-47 to ISO-639: "pt-BR" -> "pt"
+            options["language_code"] = language.split("-")[0].lower()
+        try:
+            with open(wav_path, "rb") as f:
+                result = self.client.speech_to_text.convert(file=f, **options)
+        except self.ApiError as e:
+            detail = e.body.get("detail", e.body) if isinstance(e.body, dict) else e.body
+            status = detail.get("status", "") if isinstance(detail, dict) else ""
+            if isinstance(detail, dict):
+                detail = detail.get("message", detail)
+            if status == "missing_permissions":
+                raise RuntimeError("The ElevenLabs API key does not allow Speech to Text (%s). Enable it "
+                                   "for the key in ElevenLabs' API key settings." % detail)
+            if e.status_code == 401 or "API key" in str(detail):
+                raise RuntimeError("ElevenLabs did not accept the API key in Preferences > AI: %s" % detail)
+            raise RuntimeError("ElevenLabs answered %s: %s" % (e.status_code, detail))
+        return (result.text or "").strip()

@@ -28,6 +28,7 @@
 // Aegisub Project http://www.aegisub.org/
 
 #include "colorspace.h"
+#include "combo_box.h"
 #include "compat.h"
 #include "help_button.h"
 #include "libresrc/libresrc.h"
@@ -44,7 +45,6 @@
 
 #include <wx/bitmap.h>
 #include <wx/button.h>
-#include <wx/choice.h>
 #include <wx/dcclient.h>
 #include <wx/dcmemory.h>
 #include <wx/dcscreen.h>
@@ -441,7 +441,7 @@ class DialogColorPicker final : public wxDialog {
 	ColorPickerSpectrum *slider; ///< The 1D slider for the color component not in the slider
 	ColorPickerSpectrum *alpha_slider;
 
-	wxChoice *colorspace_choice; ///< The dropdown list to select colorspaces
+	ComboBox *colorspace_choice; ///< The dropdown list to select colorspaces
 
 	wxSpinCtrl *rgb_input[3];
 	wxBitmap rgb_spectrum[3]; ///< x/y spectrum bitmap where color "i" is excluded from
@@ -567,7 +567,7 @@ DialogColorPicker::DialogColorPicker(wxWindow *parent, agi::Color initial_color,
 	slider = new ColorPickerSpectrum(this, PickerDirection::Vert, wxSize(slider_width, 256));
 	alpha_slider = new ColorPickerSpectrum(this, PickerDirection::Vert, wxSize(slider_width, 256));
 	wxString modes[] = { _("RGB/R"), _("RGB/G"), _("RGB/B"), _("HSL/L"), _("HSV/H") };
-	colorspace_choice = new wxChoice(this, -1, wxDefaultPosition, wxDefaultSize, 5, modes);
+	colorspace_choice = new ComboBox(this, -1, modes[0], wxDefaultPosition, wxDefaultSize, 5, modes, wxCB_READONLY);
 
 	ass_input = new wxTextCtrl(this, -1);
 	wxSize colorinput_size = ass_input->GetSizeFromTextSize(GetTextExtent(wxS("&H10117B&")));
@@ -701,7 +701,7 @@ DialogColorPicker::DialogColorPicker(wxWindow *parent, agi::Color initial_color,
 	recent_box->Bind(EVT_RECENT_SELECT, &DialogColorPicker::OnRecentSelect, this);
 	screen_dropper->Bind(EVT_DROPPER_SELECT, &DialogColorPicker::OnRecentSelect, this);
 
-	colorspace_choice->Bind(wxEVT_CHOICE, &DialogColorPicker::OnChangeMode, this);
+	colorspace_choice->Bind(wxEVT_COMBOBOX, &DialogColorPicker::OnChangeMode, this);
 
 	button_sizer->GetHelpButton()->Bind(wxEVT_BUTTON, bind(&HelpButton::OpenPage, "Colour Picker"));
 }

@@ -29,6 +29,8 @@
 
 #include "audio_controller.h"
 
+#include "headless.h"
+
 #include "audio_timing.h"
 #include "include/aegisub/audio_player.h"
 #include "include/aegisub/context.h"
@@ -96,6 +98,9 @@ void AudioController::OnAudioPlayerChanged()
 
 	Stop();
 	player.reset();
+
+	if (headless::Enabled())
+		return;
 
 	try
 	{

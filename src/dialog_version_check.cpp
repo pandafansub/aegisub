@@ -272,7 +272,9 @@ static wxString GetSystemLanguage() {
 }
 #else
 static wxString GetSystemLanguage() {
-	return wxLocale::GetLanguageInfo(wxLocale::GetSystemLanguage())->CanonicalName;
+	// wxWidgets 3.3 reports an unknown language when the locale in LANG is not installed
+	auto info = wxLocale::GetLanguageInfo(wxLocale::GetSystemLanguage());
+	return info ? info->CanonicalName : wxString();
 }
 #endif
 
