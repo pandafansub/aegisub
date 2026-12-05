@@ -13,7 +13,7 @@
 // Aegisub Project http://www.aegisub.org/
 
 /// @file dialog_backup.cpp
-/// @brief Tools > Back Up Settings and Tools > Restore Backup
+/// @brief File > Backup > Import and File > Backup > Export
 
 #include "backup.h"
 
@@ -145,7 +145,7 @@ class DialogBackup final : public wxDialog {
 
 public:
 	DialogBackup(wxWindow *parent)
-	: wxDialog(parent, -1, _("Back Up Settings"), wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER)
+	: wxDialog(parent, -1, _("Export Backup"), wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER)
 	{
 		auto columns = new wxBoxSizer(wxHORIZONTAL);
 		columns->Add(Column(_("User data"), backup::Root::User), wxSizerFlags(1).Expand().Border(wxRIGHT));
@@ -281,7 +281,7 @@ public:
 	bool RestartRequested() const { return restart; }
 
 	DialogRestore(agi::Context *c, agi::fs::path const& zip, backup::ArchiveInfo info)
-	: wxDialog(c->parent, -1, _("Restore Backup"))
+	: wxDialog(c->parent, -1, _("Import Backup"))
 	, c(c)
 	, zip(zip)
 	, info(std::move(info))
@@ -361,7 +361,7 @@ void ShowRestoreDialog(agi::Context *c) {
 		info = backup::Inspect(zip);
 	}
 	catch (agi::Exception const& e) {
-		wxMessageBox(fmt_tl("This file cannot be restored:\n%s", to_wx(e.GetMessage())), _("Restore Backup"), wxOK | wxICON_ERROR, c->parent);
+		wxMessageBox(fmt_tl("This file cannot be restored:\n%s", to_wx(e.GetMessage())), _("Import Backup"), wxOK | wxICON_ERROR, c->parent);
 		return;
 	}
 
@@ -377,6 +377,6 @@ void ShowRestoreDialog(agi::Context *c) {
 	if (!wxGetApp().CloseAll()) {
 		backup::RequestRestart(false);
 		wxMessageBox(_("Aegisub was not closed. The rest of the backup will be applied when you close it."),
-			_("Restore Backup"), wxOK | wxICON_INFORMATION);
+			_("Import Backup"), wxOK | wxICON_INFORMATION);
 	}
 }

@@ -41,7 +41,6 @@
         { "submenu" : "main/video",    "text" : "&Video" },
         { "submenu" : "main/audio",    "text" : "&Audio" },
         { "special" : "automation",    "text" : "A&utomation" },
-        { "submenu" : "main/tools",    "text" : "Too&ls" },
         { "submenu" : "main/window",   "text" : "Window" },
         { "submenu" : "main/help",     "text" : "&Help", "special" : "help" }
     ],
@@ -61,6 +60,8 @@
         { "command" : "subtitle/properties" },
         { "command" : "subtitle/attachment" },
         { "command" : "tool/font_collector" },
+        {},
+        { "submenu" : "main/file/backup", "text" : "&Backup" },
         {},
         { "command" : "app/exit", "special" : "exit" }
     ],
@@ -205,9 +206,9 @@
         { "command" : "audio/open/blank" },
         { "command" : "audio/open/noise" }
     ],
-    "main/tools" : [
-        { "command" : "tool/backup" },
-        { "command" : "tool/restore" }
+    "main/file/backup" : [
+        { "command" : "tool/restore" },
+        { "command" : "tool/backup" }
     ],
     "main/view" : [
         { "command" : "app/language" },

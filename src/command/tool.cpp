@@ -91,8 +91,8 @@ struct tool_font_collector final : public Command {
 
 struct tool_backup final : public Command {
 	CMD_NAME("tool/backup")
-	STR_MENU("&Back Up Settings...")
-	STR_DISP("Back Up Settings")
+	STR_MENU("&Export...")
+	STR_DISP("Export Backup")
 	STR_HELP("Save preferences, hotkeys, scripts and other data to a zip file")
 
 	void operator()(agi::Context *c) override {
@@ -102,8 +102,8 @@ struct tool_backup final : public Command {
 
 struct tool_restore final : public Command {
 	CMD_NAME("tool/restore")
-	STR_MENU("&Restore Backup...")
-	STR_DISP("Restore Backup")
+	STR_MENU("&Import...")
+	STR_DISP("Import Backup")
 	STR_HELP("Restore preferences, hotkeys, scripts and other data from a backup")
 
 	void operator()(agi::Context *c) override {
