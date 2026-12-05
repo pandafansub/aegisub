@@ -14,6 +14,9 @@ Name: "macros\modules\luajson"; Description: "LuaJSON"; Types: full
 #endif
 Name: "dictionaries"; Description: "Spellcheck Dictionaries"; Types: full
 Name: "dictionaries\en_US"; Description: "English (US)"; Types: full
+Name: "dictionaries\es_ES"; Description: "Español (España)"; Types: full
+Name: "dictionaries\pt_BR"; Description: "Português (Brasil)"; Types: full
+Name: "dictionaries\pt_PT"; Description: "Português (Portugal)"; Types: full
 Name: "translations"; Description: "Aegisub Translations"; Types: full
 
 [Tasks]

@@ -137,11 +137,20 @@ if (!(Test-Path XAudio2_redist)) {
 	Remove-Item XAudio2Redist.zip
 }
 
-# dictionaries
-if (!(Test-Path dictionaries)) {
-	New-Item -ItemType Directory dictionaries
-	Invoke-WebRequest https://raw.githubusercontent.com/TypesettingTools/Aegisub-dictionaries/master/dicts/en_US.aff -OutFile dictionaries/en_US.aff -UseBasicParsing
-	Invoke-WebRequest https://raw.githubusercontent.com/TypesettingTools/Aegisub-dictionaries/master/dicts/en_US.dic -OutFile dictionaries/en_US.dic -UseBasicParsing
+# dictionaries (the same as tools/download-dictionaries.sh)
+$dictionariesCommit = "79195b017e6d70151337856c59e7d13d311d6630"
+$dictionaryFiles = [ordered]@{
+	"en/en_US.aff" = "en_US.aff"; "en/en_US.dic" = "en_US.dic"; "en/README_en_US.txt" = "README_en_US.txt"
+	"pt_BR/pt_BR.aff" = "pt_BR.aff"; "pt_BR/pt_BR.dic" = "pt_BR.dic"; "pt_BR/README_pt_BR.txt" = "README_pt_BR.txt"
+	"pt_PT/pt_PT.aff" = "pt_PT.aff"; "pt_PT/pt_PT.dic" = "pt_PT.dic"; "pt_PT/LICENSES.txt" = "LICENSES_pt_PT.txt"
+	"es/es_ES.aff" = "es_ES.aff"; "es/es_ES.dic" = "es_ES.dic"; "es/LICENSE.md" = "LICENSE_es_ES.md"
+}
+New-Item -ItemType Directory dictionaries -Force | Out-Null
+foreach ($file in $dictionaryFiles.GetEnumerator()) {
+	$out = "dictionaries/" + $file.Value
+	if (!(Test-Path $out)) {
+		Invoke-WebRequest "https://raw.githubusercontent.com/LibreOffice/dictionaries/$dictionariesCommit/$($file.Key)" -OutFile $out -UseBasicParsing
+	}
 }
 
 # localization

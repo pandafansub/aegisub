@@ -239,6 +239,7 @@ jobs:
           Architecture: amd64
           Maintainer: Panda Fansub <contato@pandafansub.com>
           Depends: ${depends}
+          Recommends: hunspell-en-us, hunspell-es, hunspell-pt-br, hunspell-pt-pt
           Section: video
           Priority: optional
           Homepage: https://github.com/${{ github.repository }}
@@ -264,6 +265,7 @@ jobs:
         run: |
           mkdir -p appimage/appdir
           meson install -C build --destdir=../appimage/appdir
+          tools/download-dictionaries.sh appimage/appdir/usr/share/aegisub/dictionaries
 
           cd appimage
           sudo apt-get install libfuse2 librsvg2-bin
