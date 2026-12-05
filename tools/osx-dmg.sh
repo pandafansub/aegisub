@@ -100,8 +100,12 @@ fi
 
 echo
 echo "---- Detaching ----"
-echo /usr/bin/hdiutil detach "${DEV_NAME}" -force
-/usr/bin/hdiutil detach "${DEV_NAME}" -force
+# Spotlight or XProtect can keep the volume busy for a while
+for attempt in 1 2 3 4 5 6; do
+  /usr/bin/hdiutil detach "${DEV_NAME}" -force && break
+  if test $attempt -eq 6; then exit 1; fi
+  sleep 10
+done
 
 echo
 echo "---- Compressing ----"
