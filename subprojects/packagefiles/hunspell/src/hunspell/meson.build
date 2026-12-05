@@ -5,21 +5,17 @@ hunspell_sources = files([
     'filemgr.cxx',
     'hashmgr.cxx',
     'hunspell.cxx',
+    'hunspelltrace.cxx',
     'hunzip.cxx',
     'phonet.cxx',
     'replist.cxx',
     'suggestmgr.cxx',
 ])
 
-if get_option('default_library') == 'static'
-    cpp_args = []
-    compile_args = ['-DHUNSPELL_STATIC']
-else
-    cpp_args = ['-DBUILDING_LIBHUNSPELL']
-    compile_args = []
-endif
+# Static, as it is not installed
+compile_args = ['-DHUNSPELL_STATIC']
 
-hunspell = library('hunspell', hunspell_sources,
-                   cpp_args: cpp_args + compile_args)
+hunspell = static_library('hunspell', hunspell_sources,
+                          cpp_args: compile_args)
 
 inc = include_directories('.')

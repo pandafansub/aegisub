@@ -84,6 +84,7 @@ aegisub_src = files(
     'dialog_selection.cpp',
     'dialog_shift_times.cpp',
     'dialog_spellchecker.cpp',
+    'dictionary_dirs.cpp',
     'dialog_style_editor.cpp',
     'dialog_style_manager.cpp',
     'dialog_styling_assistant.cpp',

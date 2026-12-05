@@ -63,6 +63,9 @@ class SubsTextEditCtrl final : public wxStyledTextCtrl {
 	/// Thesaurus suggestions for the last right-clicked word
 	std::vector<std::string> thesSugs;
 
+	/// Languages in the context menu, as the list can change while it is open
+	std::vector<std::string> dic_langs, thes_langs;
+
 	/// Text of the currently shown calltip, to avoid flickering from
 	/// pointlessly reshowing the current tip
 	std::string calltip_text;

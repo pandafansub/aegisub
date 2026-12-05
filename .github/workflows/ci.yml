@@ -35,7 +35,7 @@ jobs:
             buildtype: release
             args: >-
               -Ddefault_library=static 
-              --force-fallback-for=zlib,harfbuzz,freetype2,fribidi,libpng 
+              --force-fallback-for=zlib,harfbuzz,freetype2,fribidi,libpng,hunspell 
               -Dfreetype2:harfbuzz=disabled 
               -Dharfbuzz:freetype=disabled 
               -Dharfbuzz:cairo=disabled 
@@ -61,7 +61,7 @@ jobs:
             os: ubuntu-latest,
             buildtype: release,
             deb: true,
-            args: --prefix=/usr
+            args: --prefix=/usr --force-fallback-for=hunspell
           }
           - name: Ubuntu AppImage
             os: ubuntu-22.04
@@ -72,7 +72,7 @@ jobs:
               --prefix=/usr
               -Dbuild_appimage=true
               -Ddefault_library=static
-              --force-fallback-for=ffms2
+              --force-fallback-for=ffms2,hunspell
               -Dffmpeg:libdav1d=enabled
               -Davisynth=enabled
               -Dbestsource=enabled
@@ -83,7 +83,7 @@ jobs:
             buildtype: release,
             # CGDisplayCreateImageForRect (colour picker) is unavailable from macOS 15
             macos_target: '11.0',
-            args: -Ddefault_library=static -Dbuild_osx_bundle=true -Dlocal_boost=true -Dvapoursynth=enabled --force-fallback-for=ffms2
+            args: -Ddefault_library=static -Dbuild_osx_bundle=true -Dlocal_boost=true -Dvapoursynth=enabled --force-fallback-for=ffms2,hunspell
           }
 
     steps:
@@ -132,7 +132,7 @@ jobs:
           # Skip brew update for now, see https://github.com/actions/setup-python/issues/577
           # brew update
           brew install ninja
-          brew install libass zlib ffms2 fftw hunspell libpng
+          brew install libass zlib ffms2 fftw libpng
           brew install pulseaudio  # NO OpenAL in github CI
 
       - name: Install dependencies (Linux)
@@ -142,7 +142,7 @@ jobs:
           # wxWidgets 3.2 from Ubuntu 24.04 on, 3.0 before
           wx=libwxgtk3.2-dev
           apt-cache show $wx > /dev/null 2>&1 || wx=libwxgtk3.0-gtk3-dev
-          sudo apt-get install ninja-build build-essential libx11-dev $wx libfreetype6-dev pkg-config libfontconfig1-dev libass-dev libasound2-dev libffms2-dev intltool libboost-all-dev libhunspell-dev libuchardet-dev libpulse-dev libopenal-dev libxxhash-dev nasm
+          sudo apt-get install ninja-build build-essential libx11-dev $wx libfreetype6-dev pkg-config libfontconfig1-dev libass-dev libasound2-dev libffms2-dev intltool libboost-all-dev libuchardet-dev libpulse-dev libopenal-dev libxxhash-dev nasm
 
       - name: Setup compiler cache
         uses: hendrikmuhs/ccache-action@v1.2

@@ -41,9 +41,6 @@ class HunspellSpellChecker final : public agi::SpellChecker {
 	std::unique_ptr<agi::charset::IconvWrapper> conv;
 	std::unique_ptr<agi::charset::IconvWrapper> rconv;
 
-	/// Languages which we have dictionaries for
-	std::vector<std::string> languages;
-
 	/// Path to user-local dictionary.
 	agi::fs::path userDicPath;
 

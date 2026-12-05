@@ -402,7 +402,7 @@ void SubsTextEditCtrl::OnContextMenu(wxContextMenuEvent &event) {
 		menu.Append(-1, _("Spell checker language"), GetLanguagesMenu(
 			EDIT_MENU_DIC_LANGS,
 			to_wx(OPT_GET("Tool/Spell Checker/Language")->GetString()),
-			to_wx(spellchecker->GetLanguageList())));
+			to_wx(dic_langs = spellchecker->GetLanguageList())));
 		menu.AppendSeparator();
 	}
 
@@ -512,7 +512,7 @@ void SubsTextEditCtrl::AddThesaurusEntries(wxMenu &menu) {
 	menu.Append(-1,_("Thesaurus language"), GetLanguagesMenu(
 		EDIT_MENU_THES_LANGS,
 		to_wx(OPT_GET("Tool/Thesaurus/Language")->GetString()),
-		to_wx(thesaurus->GetLanguageList())));
+		to_wx(thes_langs = thesaurus->GetLanguageList())));
 	menu.AppendSeparator();
 }
 
@@ -562,12 +562,10 @@ void SubsTextEditCtrl::OnUseSuggestion(wxCommandEvent &event) {
 }
 
 void SubsTextEditCtrl::OnSetDicLanguage(wxCommandEvent &event) {
-	std::vector<std::string> langs = spellchecker->GetLanguageList();
-
 	int index = event.GetId() - EDIT_MENU_DIC_LANGS - 1;
 	std::string lang;
-	if (index >= 0)
-		lang = langs[index];
+	if (index >= 0 && index < (int)dic_langs.size())
+		lang = dic_langs[index];
 
 	OPT_SET("Tool/Spell Checker/Language")->SetString(lang);
 
@@ -577,11 +575,9 @@ void SubsTextEditCtrl::OnSetDicLanguage(wxCommandEvent &event) {
 void SubsTextEditCtrl::OnSetThesLanguage(wxCommandEvent &event) {
 	if (!thesaurus) return;
 
-	std::vector<std::string> langs = thesaurus->GetLanguageList();
-
 	int index = event.GetId() - EDIT_MENU_THES_LANGS - 1;
 	std::string lang;
-	if (index >= 0) lang = langs[index];
+	if (index >= 0 && index < (int)thes_langs.size()) lang = thes_langs[index];
 	OPT_SET("Tool/Thesaurus/Language")->SetString(lang);
 
 	UpdateStyle();
