@@ -3,13 +3,12 @@ name: Meson CI
 on:
   push:
     branches:
-      - master
-      - feature
-      - cibuilds
+      - main
+    tags:
+      - 'v*'
   pull_request:
     branches:
-      - master
-      - feature
+      - main
   workflow_dispatch:
 
 concurrency:
@@ -141,7 +140,6 @@ jobs:
         if: startsWith(matrix.config.os, 'ubuntu-')
         run: |
           sudo apt-get update
-          # wxWidgets is built from subprojects/wxWidgets.wrap
           sudo apt-get install ninja-build build-essential libx11-dev libgtk-3-dev libegl-dev libglu1-mesa-dev libfreetype6-dev pkg-config libfontconfig1-dev libass-dev libasound2-dev libffms2-dev intltool libboost-all-dev libuchardet-dev libpulse-dev libopenal-dev libxxhash-dev nasm
 
       - name: Setup compiler cache
@@ -224,7 +222,7 @@ jobs:
 
           . /etc/os-release
           base=$(git describe --tags --abbrev=0 2> /dev/null | sed 's/^v//')
-          base=${base:-3.2.2}
+          base=${base:-3.4.3}
           revision=$(awk '/BUILD_GIT_VERSION_NUMBER/ {print $3}' build/git_version.h)
           version="${base}+${revision}~ubuntu${VERSION_ID}"
 
@@ -287,3 +285,32 @@ jobs:
           name: ${{ matrix.config.name }}
           path: appimage/*.AppImage
           if-no-files-found: error
+
+  release:
+    name: Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          mkdir release
+          cp artifacts/"Windows MSVC Release - installer"/Aegisub-*.exe "release/Aegisub-${version}-x64-setup.exe"
+          cp artifacts/"Windows MSVC Release - portable"/aegisub-portable-64.zip "release/Aegisub-${version}-x64-portable.zip"
+          cp artifacts/"macOS Release - installer"/Aegisub-*.dmg "release/Aegisub-${version}-macOS.dmg"
+          cp artifacts/"Ubuntu AppImage"/*.AppImage "release/Aegisub-${version}-x86_64.AppImage"
+          cp artifacts/"Ubuntu Release - deb"/*.deb release/
+          ls -l release
+
+          gh release create "$TAG" release/* --repo "${{ github.repository }}" \
+            --draft --title "Aegisub ${version}" --generate-notes

@@ -4,6 +4,8 @@ Panda Fansub's build of Aegisub. It is based on arch1t3cht's fork at
 [feature_12](https://github.com/arch1t3cht/Aegisub/releases/tag/feature_12), and everything
 feature_12 includes is still here; see that release's notes for those features.
 
+Downloads for Windows, macOS and Linux are on the [Releases](https://github.com/pandafansub/aegisub/releases) page.
+
 ## What's new
 
 ### Editing

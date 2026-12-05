@@ -31,13 +31,13 @@ else
   # History that does not reach the SVN import (imported from a source archive)
   git_revision=$(expr $last_svn_revision + $(git rev-list --count HEAD))
 fi
-git_version_str=$(git describe --exact-match 2> /dev/null)
+git_version_str=$(git describe --exact-match --tags 2> /dev/null)
 installer_version='0.0.0'
 resource_version='0, 0, 0'
 if test x$git_version_str != x; then
   git_version_str="${git_version_str##v}"
   tagged_release=1
-  if [ $(echo $git_version_str | grep '\d\.\d\.\d') ]; then
+  if echo "$git_version_str" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+'; then
     installer_version=$git_version_str
     resource_version=$(echo $git_version_str | sed 's/\./, /g')
   fi
