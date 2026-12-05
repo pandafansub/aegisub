@@ -548,7 +548,7 @@ agi::fs::path OutputFor(Args const& args, std::string const& input) {
 }
 
 int Resample(Args const& args) {
-	if (args.positional.size() != 1 + args.video.empty())
+	if (args.positional.size() != (args.video.empty() ? 2u : 1u))
 		throw UsageError{"resample needs a subtitle file and the new resolution (or --video)"};
 	auto output = OutputFor(args, args.positional[0]);
 

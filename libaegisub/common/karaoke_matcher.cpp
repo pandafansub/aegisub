@@ -23,6 +23,7 @@
 #include <boost/algorithm/string/predicate.hpp>
 #include <boost/locale/boundary.hpp>
 #include <boost/locale/collator.hpp>
+#include <boost/version.hpp>
 #include <boost/range/algorithm/copy.hpp>
 #include <unicode/uchar.h>
 #include <unicode/utf8.h>
@@ -50,7 +51,11 @@ bool is_whitespace(std::string const& str) {
 // strcmp but ignoring case and accents
 int compare(std::string const& a, std::string const& b) {
 	using namespace boost::locale;
+#if BOOST_VERSION >= 108300
+	return std::use_facet<collator<char>>(std::locale()).compare(collate_level::primary, a, b);
+#else
 	return std::use_facet<collator<char>>(std::locale()).compare(collator_base::primary, a, b);
+#endif
 }
 
 }
