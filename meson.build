@@ -139,9 +139,6 @@ endif
 deps += dependency('zlib')
 
 wx_minver = '>=' + get_option('wx_version')
-if host_machine.system() == 'darwin'
-    wx_minver = '>=3.1.0'
-endif
 if get_option('local_wx')
     wx_dep = dependency('', required: false)
 else

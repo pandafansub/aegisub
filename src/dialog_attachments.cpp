@@ -72,7 +72,7 @@ DialogAttachments::DialogAttachments(wxWindow *parent, AssFile *ass, agi::fs::pa
 , ass(ass)
 , script_dir(script_dir.wstring())
 {
-	d.SetIcon(GETICON(attach_button_16));
+	d.SetIcons(GETICONS(attach_button));
 
 	listView = new wxListView(&d, -1, wxDefaultPosition, wxSize(500, 200));
 	UpdateList();

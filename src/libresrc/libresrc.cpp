@@ -15,7 +15,9 @@
 #include "libresrc.h"
 
 #include <wx/bitmap.h>
+#include <wx/bmpbndl.h>
 #include <wx/icon.h>
+#include <wx/iconbndl.h>
 #include <wx/image.h>
 #include <wx/intl.h>
 #include <wx/mstream.h>
@@ -39,4 +41,21 @@ wxIcon libresrc_geticon(const unsigned char *buff, size_t size) {
 	wxIcon icon;
 	icon.CopyFromBitmap(wxBitmap(wxImage(mem)));
 	return icon;
+}
+
+wxBitmapBundle libresrc_getbundle(int size, libresrc_images images, int dir) {
+	wxVector<wxBitmap> bitmaps;
+	for (auto const& image : images) {
+		wxBitmap bitmap = libresrc_getimage(image.first, image.second, 1.0, dir);
+		if (bitmap.GetHeight() >= size)
+			bitmaps.push_back(bitmap);
+	}
+	return wxBitmapBundle::FromBitmaps(bitmaps);
+}
+
+wxIconBundle libresrc_geticons(libresrc_images images) {
+	wxIconBundle icons;
+	for (auto const& image : images)
+		icons.AddIcon(libresrc_geticon(image.first, image.second));
+	return icons;
 }

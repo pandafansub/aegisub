@@ -43,13 +43,7 @@ static const DraggableFeatureType DRAG_ORIGIN = DRAG_BIG_TRIANGLE;
 static const DraggableFeatureType DRAG_START = DRAG_BIG_SQUARE;
 static const DraggableFeatureType DRAG_END = DRAG_BIG_CIRCLE;
 
-#define ICON(name) ( \
-	OPT_GET("App/Toolbar Icon Size")->GetInt() >= 64 ? GETIMAGE(name##_64) : \
-	OPT_GET("App/Toolbar Icon Size")->GetInt() >= 48 ? GETIMAGE(name##_48) : \
-	OPT_GET("App/Toolbar Icon Size")->GetInt() >= 32 ? GETIMAGE(name##_32) : \
-	OPT_GET("App/Toolbar Icon Size")->GetInt() >= 24 ? GETIMAGE(name##_24) : \
-	GETIMAGE(name##_16) \
-)
+#define ICON(name) GETBUNDLE(name, OPT_GET("App/Toolbar Icon Size")->GetInt())
 
 static const int BUTTON_ID_LINE_FOCUS = 1500;
 
@@ -69,7 +63,7 @@ void VisualToolDrag::SetToolbar(wxToolBar *tb) {
 	toolbar->AddTool(-1, _("Toggle between \\move and \\pos"), ICON(visual_move_conv_move));
 
 	cmd::Command *focus = cmd::get("video/tool/drag/line_focus");
-	toolbar->AddTool(BUTTON_ID_LINE_FOCUS, focus->StrDisplay(c), focus->Icon(OPT_GET("App/Toolbar Icon Size")->GetInt()), focus->GetTooltip("Video"), wxITEM_CHECK);
+	toolbar->AddTool(BUTTON_ID_LINE_FOCUS, focus->StrDisplay(c), focus->IconBundle(OPT_GET("App/Toolbar Icon Size")->GetInt()), focus->GetTooltip("Video"), wxITEM_CHECK);
 	toolbar->ToggleTool(BUTTON_ID_LINE_FOCUS, line_focus_opt->GetBool());
 
 	toolbar->Realize();

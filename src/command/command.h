@@ -23,6 +23,7 @@
 #include <vector>
 
 #include <wx/bitmap.h>
+#include <wx/bmpbndl.h>
 #include <wx/intl.h>
 #include <wx/string.h>
 
@@ -42,6 +43,9 @@ namespace agi { struct Context; }
 	if (size * scale >= 32) return GETIMAGEDIR(icon##_32, scale, dir); \
 	if (size * scale >= 24) return GETIMAGEDIR(icon##_24, scale, dir); \
 	return GETIMAGEDIR(icon##_16, scale, dir); \
+} \
+wxBitmapBundle IconBundle(int size, wxLayoutDirection dir = wxLayout_LeftToRight) const override { \
+	return GETBUNDLEDIR(icon, size, dir); \
 }
 
 #define COMMAND_GROUP(cname, cmdname, menu, disp, help) \
@@ -113,6 +117,10 @@ DEFINE_EXCEPTION(CommandNotFound, CommandError);
 		/// Request icon.
 		/// @param size Icon size.
 		virtual wxBitmap Icon(int size, double scale = 1.0, wxLayoutDirection = wxLayout_LeftToRight) const { return wxBitmap{}; }
+
+		/// The icon in every size from `size` pixels up, for toolbars, menus and
+		/// buttons, which pick the size matching the screen's DPI
+		virtual wxBitmapBundle IconBundle(int size, wxLayoutDirection = wxLayout_LeftToRight) const { return wxBitmapBundle(); }
 
 		/// Command function
 		virtual void operator()(agi::Context *c)=0;
