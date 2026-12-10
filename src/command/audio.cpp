@@ -55,7 +55,6 @@
 #include <libaegisub/make_unique.h>
 #include <libaegisub/io.h>
 
-#include <boost/algorithm/string/predicate.hpp>
 #include <boost/algorithm/string/trim.hpp>
 #include <wx/choice.h>
 #include <wx/dialog.h>
@@ -260,10 +259,10 @@ struct audio_extract_vocals final : public validate_audio_open {
 	}
 };
 
-/// Ask for the language of the speech and, for ElevenLabs, the key terms to
-/// bias the transcription towards, which are kept for the next time
+/// Ask for the language of the speech and, for ElevenLabs, the key terms,
+/// which are kept for the next time
 /// @return The language, or empty if cancelled
-std::string ChooseSpeechLanguage(wxWindow *parent) {
+std::string ChooseSpeechOptions(wxWindow *parent) {
 	static const char *const languages[][2] = {
 		{"auto", ""},
 		{"pt-BR", "Portuguese (Brazil)"},
@@ -299,7 +298,7 @@ std::string ChooseSpeechLanguage(wxWindow *parent) {
 	sizer->Add(choice, wxSizerFlags().Expand().Border());
 
 	wxTextCtrl *keyterms = nullptr;
-	if (boost::iequals(OPT_GET("Tool/AI/Speech/Provider")->GetString(), "ElevenLabs")) {
+	if (OPT_GET("Tool/AI/Speech/Provider")->GetString() == "ElevenLabs") {
 		sizer->Add(new wxStaticText(&dialog, -1, _("Key terms, separated by commas (names, places, jargon).\nElevenLabs charges 20% more when there are any:")),
 			wxSizerFlags().Border(wxLEFT | wxRIGHT | wxTOP));
 		keyterms = new wxTextCtrl(&dialog, -1, to_wx(OPT_GET("Tool/AI/Speech/ElevenLabs/Keyterms")->GetString()),
@@ -341,7 +340,7 @@ struct audio_speech_to_text final : public Command {
 		}
 		if (clips.empty()) return;
 
-		auto language = ChooseSpeechLanguage(c->parent);
+		auto language = ChooseSpeechOptions(c->parent);
 		if (language.empty()) return;
 
 		std::map<int, std::string> texts;

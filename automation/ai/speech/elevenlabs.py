@@ -2,8 +2,7 @@
 
 Settings:
     model      "scribe_v2" (default) or "scribe_v3"
-    keyterms   words or phrases to bias the transcription towards, separated
-               by commas; none if empty
+    keyterms   comma-separated words or phrases to bias the transcription towards
 
 The API key comes in ELEVENLABS_API_KEY, which Aegisub sets from its
 preferences, so that it is not in the command line.
@@ -15,29 +14,16 @@ VERSION = 2
 # keyterms arrived in 2.29
 REQUIREMENTS = {"any": ["elevenlabs>=2.29"]}
 
-# Above 100 key terms ElevenLabs bills every request as at least 20 seconds,
-# and each line is a request
+# Above this, ElevenLabs bills each request, that is each line, as at least 20 seconds
 MAX_KEYTERMS = 100
-MAX_KEYTERM_LENGTH = 50
-KEYTERM_FORBIDDEN = set("<>{}[]\\")
 
 
 def parse_keyterms(text):
-    terms = []
-    for term in (text or "").split(","):
-        term = " ".join(term.split())
-        if term and term not in terms:
-            terms.append(term)
+    """Comma-separated terms, with spaces collapsed and repeats dropped"""
+    terms = list(dict.fromkeys(filter(None, (" ".join(t.split()) for t in (text or "").split(",")))))
     if len(terms) > MAX_KEYTERMS:
-        raise RuntimeError("There are %d key terms; ElevenLabs bills each line as at least 20 seconds above %d."
-                           % (len(terms), MAX_KEYTERMS))
-    for term in terms:
-        if len(term) > MAX_KEYTERM_LENGTH:
-            raise RuntimeError("The key term \"%s\" is longer than %d characters." % (term, MAX_KEYTERM_LENGTH))
-        bad = sorted(KEYTERM_FORBIDDEN.intersection(term))
-        if bad:
-            raise RuntimeError("The key term \"%s\" has characters ElevenLabs does not accept: %s"
-                               % (term, " ".join(bad)))
+        raise RuntimeError("%d key terms is more than %d, above which ElevenLabs bills each line as at least "
+                           "20 seconds." % (len(terms), MAX_KEYTERMS))
     return terms
 
 

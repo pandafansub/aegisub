@@ -108,12 +108,9 @@ class ElevenLabs(unittest.TestCase):
         self.assertEqual(calls[0]["keyterms"], ["Konoha", "Uzumaki Naruto"])
         self.assertNotIn("keyterms", calls[1], "no key terms, no surcharge")
 
-        for text, expected in [(",".join("t%d" % i for i in range(101)), "101 key terms"),
-                               ("x" * 51, "longer than 50"),
-                               ("a[b]", "does not accept: [ ]")]:
-            with self.assertRaises(RuntimeError) as cm:
-                self.provider(lambda **_: None, settings={"keyterms": text})
-            self.assertIn(expected, str(cm.exception))
+        with self.assertRaises(RuntimeError) as cm:
+            self.provider(convert, settings={"keyterms": ",".join("t%d" % i for i in range(101))})
+        self.assertIn("101 key terms", str(cm.exception))
 
     def test_missing_key(self):
         with self.assertRaises(RuntimeError) as cm:
