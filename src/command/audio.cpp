@@ -55,9 +55,14 @@
 #include <libaegisub/make_unique.h>
 #include <libaegisub/io.h>
 
+#include <boost/algorithm/string/predicate.hpp>
 #include <boost/algorithm/string/trim.hpp>
-#include <wx/choicdlg.h>
+#include <wx/choice.h>
+#include <wx/dialog.h>
 #include <wx/msgdlg.h>
+#include <wx/sizer.h>
+#include <wx/stattext.h>
+#include <wx/textctrl.h>
 
 namespace {
 	using cmd::Command;
@@ -255,7 +260,9 @@ struct audio_extract_vocals final : public validate_audio_open {
 	}
 };
 
-/// Ask for the language of the speech; empty if cancelled
+/// Ask for the language of the speech and, for ElevenLabs, the key terms to
+/// bias the transcription towards, which are kept for the next time
+/// @return The language, or empty if cancelled
 std::string ChooseSpeechLanguage(wxWindow *parent) {
 	static const char *const languages[][2] = {
 		{"auto", ""},
@@ -284,12 +291,31 @@ std::string ChooseSpeechLanguage(wxWindow *parent) {
 		names.push_back(*language[1] ? wxString(language[1]) + " (" + language[0] + ")" : _("Automatic (detect the language)"));
 	}
 
-	wxSingleChoiceDialog dialog(parent, _("Language spoken in the selected lines:"), _("Speech to Text"), names);
-	dialog.SetSelection(selection);
+	wxDialog dialog(parent, -1, _("Speech to Text"));
+	auto sizer = new wxBoxSizer(wxVERTICAL);
+	sizer->Add(new wxStaticText(&dialog, -1, _("Language spoken in the selected lines:")), wxSizerFlags().Border(wxLEFT | wxRIGHT | wxTOP));
+	auto choice = new wxChoice(&dialog, -1, wxDefaultPosition, wxDefaultSize, names);
+	choice->SetSelection(selection);
+	sizer->Add(choice, wxSizerFlags().Expand().Border());
+
+	wxTextCtrl *keyterms = nullptr;
+	if (boost::iequals(OPT_GET("Tool/AI/Speech/Provider")->GetString(), "ElevenLabs")) {
+		sizer->Add(new wxStaticText(&dialog, -1, _("Key terms, separated by commas (names, places, jargon).\nElevenLabs charges 20% more when there are any:")),
+			wxSizerFlags().Border(wxLEFT | wxRIGHT | wxTOP));
+		keyterms = new wxTextCtrl(&dialog, -1, to_wx(OPT_GET("Tool/AI/Speech/ElevenLabs/Keyterms")->GetString()),
+			wxDefaultPosition, dialog.FromDIP(wxSize(400, -1)));
+		sizer->Add(keyterms, wxSizerFlags().Expand().Border());
+	}
+	sizer->Add(dialog.CreateStdDialogButtonSizer(wxOK | wxCANCEL), wxSizerFlags().Right().Border());
+	dialog.SetSizerAndFit(sizer);
+	dialog.CenterOnParent();
+
 	if (dialog.ShowModal() != wxID_OK)
 		return std::string();
-	std::string language = languages[dialog.GetSelection()][0];
+	std::string language = languages[choice->GetSelection()][0];
 	OPT_SET("Tool/AI/Speech/Language")->SetString(language);
+	if (keyterms)
+		OPT_SET("Tool/AI/Speech/ElevenLabs/Keyterms")->SetString(from_wx(keyterms->GetValue()));
 	return language;
 }
 

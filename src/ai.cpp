@@ -187,6 +187,7 @@ std::map<int, std::string> SpeechToText(agi::AudioProvider const& audio, std::ma
 	std::vector<std::pair<std::string, std::string>> env;
 	if (provider == "elevenlabs") {
 		setting("model", OPT_GET("Tool/AI/Speech/ElevenLabs/Model")->GetString());
+		setting("keyterms", OPT_GET("Tool/AI/Speech/ElevenLabs/Keyterms")->GetString());
 		auto key = OPT_GET("Tool/AI/Speech/ElevenLabs/API Key")->GetString();
 		if (!key.empty())
 			env.emplace_back("ELEVENLABS_API_KEY", key);

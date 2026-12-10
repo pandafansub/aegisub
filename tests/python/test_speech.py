@@ -93,6 +93,28 @@ class ElevenLabs(unittest.TestCase):
         self.assertNotIn("language_code", calls[1], "auto lets ElevenLabs detect the language")
         self.assertEqual(calls[2]["language_code"], "cmn")
 
+    def test_keyterms(self):
+        calls = []
+
+        def convert(file, **options):
+            calls.append(options)
+            return types.SimpleNamespace(text="x")
+
+        with tempfile.TemporaryDirectory() as d:
+            wav = os.path.join(d, "1.wav")
+            write_wav(wav, [0] * 160, 16000)
+            self.provider(convert, settings={"keyterms": " Konoha ,  Uzumaki   Naruto,,Konoha, "}).transcribe(wav, "auto")
+            self.provider(convert, settings={"keyterms": " , "}).transcribe(wav, "auto")
+        self.assertEqual(calls[0]["keyterms"], ["Konoha", "Uzumaki Naruto"])
+        self.assertNotIn("keyterms", calls[1], "no key terms, no surcharge")
+
+        for text, expected in [(",".join("t%d" % i for i in range(101)), "101 key terms"),
+                               ("x" * 51, "longer than 50"),
+                               ("a[b]", "does not accept: [ ]")]:
+            with self.assertRaises(RuntimeError) as cm:
+                self.provider(lambda **_: None, settings={"keyterms": text})
+            self.assertIn(expected, str(cm.exception))
+
     def test_missing_key(self):
         with self.assertRaises(RuntimeError) as cm:
             self.provider(lambda **_: None, key=None)

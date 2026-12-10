@@ -485,6 +485,7 @@
 			"Speech" : {
 				"ElevenLabs" : {
 					"API Key" : "",
+					"Keyterms" : "",
 					"Model" : "scribe_v2"
 				},
 				"Google" : {
