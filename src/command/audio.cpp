@@ -299,10 +299,10 @@ std::string ChooseSpeechOptions(wxWindow *parent) {
 
 	wxTextCtrl *keyterms = nullptr;
 	if (OPT_GET("Tool/AI/Speech/Provider")->GetString() == "ElevenLabs") {
-		sizer->Add(new wxStaticText(&dialog, -1, _("Key terms, separated by commas (names, places, jargon).\nElevenLabs charges 20% more when there are any:")),
+		sizer->Add(new wxStaticText(&dialog, -1, _("Key terms, one per line (names, places, jargon).\nElevenLabs charges 20% more when there are any:")),
 			wxSizerFlags().Border(wxLEFT | wxRIGHT | wxTOP));
 		keyterms = new wxTextCtrl(&dialog, -1, to_wx(OPT_GET("Tool/AI/Speech/ElevenLabs/Keyterms")->GetString()),
-			wxDefaultPosition, dialog.FromDIP(wxSize(400, -1)));
+			wxDefaultPosition, dialog.FromDIP(wxSize(400, 150)), wxTE_MULTILINE);
 		sizer->Add(keyterms, wxSizerFlags().Expand().Border());
 	}
 	sizer->Add(dialog.CreateStdDialogButtonSizer(wxOK | wxCANCEL), wxSizerFlags().Right().Border());

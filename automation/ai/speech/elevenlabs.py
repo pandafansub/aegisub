@@ -2,7 +2,7 @@
 
 Settings:
     model      "scribe_v2" (default) or "scribe_v3"
-    keyterms   comma-separated words or phrases to bias the transcription towards
+    keyterms   words or phrases, one per line, to bias the transcription towards
 
 The API key comes in ELEVENLABS_API_KEY, which Aegisub sets from its
 preferences, so that it is not in the command line.
@@ -19,8 +19,8 @@ MAX_KEYTERMS = 100
 
 
 def parse_keyterms(text):
-    """Comma-separated terms, with spaces collapsed and repeats dropped"""
-    terms = list(dict.fromkeys(filter(None, (" ".join(t.split()) for t in (text or "").split(",")))))
+    """One term per line, with spaces collapsed and repeats dropped"""
+    terms = list(dict.fromkeys(filter(None, (" ".join(t.split()) for t in (text or "").splitlines()))))
     if len(terms) > MAX_KEYTERMS:
         raise RuntimeError("%d key terms is more than %d, above which ElevenLabs bills each line as at least "
                            "20 seconds." % (len(terms), MAX_KEYTERMS))

@@ -103,13 +103,13 @@ class ElevenLabs(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             wav = os.path.join(d, "1.wav")
             write_wav(wav, [0] * 160, 16000)
-            self.provider(convert, settings={"keyterms": " Konoha ,  Uzumaki   Naruto,,Konoha, "}).transcribe(wav, "auto")
-            self.provider(convert, settings={"keyterms": " , "}).transcribe(wav, "auto")
-        self.assertEqual(calls[0]["keyterms"], ["Konoha", "Uzumaki Naruto"])
+            self.provider(convert, settings={"keyterms": " Konoha \r\n  Uzumaki   Naruto\n\nKonoha\n木ノ葉\u3000隠れ\n"}).transcribe(wav, "auto")
+            self.provider(convert, settings={"keyterms": " \n "}).transcribe(wav, "auto")
+        self.assertEqual(calls[0]["keyterms"], ["Konoha", "Uzumaki Naruto", "木ノ葉 隠れ"])
         self.assertNotIn("keyterms", calls[1], "no key terms, no surcharge")
 
         with self.assertRaises(RuntimeError) as cm:
-            self.provider(convert, settings={"keyterms": ",".join("t%d" % i for i in range(101))})
+            self.provider(convert, settings={"keyterms": "\n".join("t%d" % i for i in range(101))})
         self.assertIn("101 key terms", str(cm.exception))
 
     def test_missing_key(self):
