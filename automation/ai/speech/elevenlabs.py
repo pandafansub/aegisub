@@ -15,8 +15,7 @@ VERSION = 2
 # keyterms arrived in 2.29
 REQUIREMENTS = {"any": ["elevenlabs>=2.29"]}
 
-# Above this, ElevenLabs bills each request, that is each line, as at least 20 seconds
-MAX_KEYTERMS = 100
+MAX_KEYTERMS = 1000
 
 
 class Provider:
@@ -32,8 +31,7 @@ class Provider:
         self.model = settings.get("model") or "scribe_v2"
         self.keyterms = parse_keyterms(settings.get("keyterms"))
         if len(self.keyterms) > MAX_KEYTERMS:
-            raise RuntimeError("%d key terms is more than %d, above which ElevenLabs bills each line as at least "
-                               "20 seconds." % (len(self.keyterms), MAX_KEYTERMS))
+            raise RuntimeError("ElevenLabs takes at most %d key terms; there are %d." % (MAX_KEYTERMS, len(self.keyterms)))
         self.ApiError = ApiError
 
     def transcribe(self, wav_path, language):

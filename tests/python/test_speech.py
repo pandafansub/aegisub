@@ -109,8 +109,8 @@ class ElevenLabs(unittest.TestCase):
         self.assertNotIn("keyterms", calls[1], "no key terms, no surcharge")
 
         with self.assertRaises(RuntimeError) as cm:
-            self.provider(convert, settings={"keyterms": "\n".join("t%d" % i for i in range(101))})
-        self.assertIn("101 key terms", str(cm.exception))
+            self.provider(convert, settings={"keyterms": "\n".join("t%d" % i for i in range(1001))})
+        self.assertIn("there are 1001", str(cm.exception))
 
     def test_missing_key(self):
         with self.assertRaises(RuntimeError) as cm:
