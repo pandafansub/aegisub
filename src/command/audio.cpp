@@ -300,10 +300,7 @@ std::string ChooseSpeechOptions(wxWindow *parent) {
 	wxTextCtrl *keyterms = nullptr;
 	auto provider = OPT_GET("Tool/AI/Speech/Provider")->GetString();
 	if (provider == "ElevenLabs" || provider == "Whisper") {
-		wxString label = _("Key terms, one per line (names, places, jargon):");
-		if (provider == "ElevenLabs")
-			label += "\n" + _("ElevenLabs charges 20% more when there are any.");
-		sizer->Add(new wxStaticText(&dialog, -1, label), wxSizerFlags().Border(wxLEFT | wxRIGHT | wxTOP));
+		sizer->Add(new wxStaticText(&dialog, -1, _("Key terms, one per line:")), wxSizerFlags().Border(wxLEFT | wxRIGHT | wxTOP));
 		keyterms = new wxTextCtrl(&dialog, -1, to_wx(OPT_GET("Tool/AI/Speech/Keyterms")->GetString()),
 			wxDefaultPosition, dialog.FromDIP(wxSize(400, 150)), wxTE_MULTILINE);
 		sizer->Add(keyterms, wxSizerFlags().Expand().Border());
