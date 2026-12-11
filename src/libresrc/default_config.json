@@ -485,7 +485,6 @@
 			"Speech" : {
 				"ElevenLabs" : {
 					"API Key" : "",
-					"Keyterms" : "",
 					"Model" : "scribe_v2"
 				},
 				"Google" : {
@@ -493,6 +492,7 @@
 					"Location" : "us",
 					"Model" : "chirp_3"
 				},
+				"Keyterms" : "",
 				"Language" : "auto",
 				"Provider" : "Whisper",
 				"Whisper" : {

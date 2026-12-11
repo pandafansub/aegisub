@@ -174,16 +174,19 @@ class Whisper(unittest.TestCase):
             def __init__(self, model, **kwargs):
                 seen["model"] = model
 
-            def transcribe(self, audio, language, **kwargs):
+            def transcribe(self, audio, language, hotwords, **kwargs):
                 seen["language"] = language
+                seen.setdefault("hotwords", []).append(hotwords)
                 return [types.SimpleNamespace(text=" Съешь же "), types.SimpleNamespace(text="ещё 😀 ")], None
 
         with stub_modules(faster_whisper={"WhisperModel": WhisperModel}), tempfile.TemporaryDirectory() as d:
-            provider = speech.load("whisper").Provider({"device": "cpu", "models_dir": d})
             wav = os.path.join(d, "1.wav")
             write_wav(wav, [0] * 1600, 16000)
+            provider = speech.load("whisper").Provider({"device": "cpu", "models_dir": d})
             self.assertEqual(provider.transcribe(wav, "ru-RU"), "Съешь же ещё 😀")
-        self.assertEqual(seen, {"model": "large-v3-turbo", "language": "ru"})
+            provider = speech.load("whisper").Provider({"device": "cpu", "models_dir": d, "keyterms": "Konoha\n木ノ葉\n"})
+            provider.transcribe(wav, "ja-JP")
+        self.assertEqual(seen, {"model": "large-v3-turbo", "language": "ja", "hotwords": [None, "Konoha, 木ノ葉"]})
 
 
 if __name__ == "__main__":

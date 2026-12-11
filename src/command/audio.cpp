@@ -259,8 +259,8 @@ struct audio_extract_vocals final : public validate_audio_open {
 	}
 };
 
-/// Ask for the language of the speech and, for ElevenLabs, the key terms,
-/// which are kept for the next time
+/// Ask for the language of the speech and, for the providers that take them,
+/// the key terms, which are kept for the next time
 /// @return The language, or empty if cancelled
 std::string ChooseSpeechOptions(wxWindow *parent) {
 	static const char *const languages[][2] = {
@@ -298,10 +298,13 @@ std::string ChooseSpeechOptions(wxWindow *parent) {
 	sizer->Add(choice, wxSizerFlags().Expand().Border());
 
 	wxTextCtrl *keyterms = nullptr;
-	if (OPT_GET("Tool/AI/Speech/Provider")->GetString() == "ElevenLabs") {
-		sizer->Add(new wxStaticText(&dialog, -1, _("Key terms, one per line (names, places, jargon).\nElevenLabs charges 20% more when there are any:")),
-			wxSizerFlags().Border(wxLEFT | wxRIGHT | wxTOP));
-		keyterms = new wxTextCtrl(&dialog, -1, to_wx(OPT_GET("Tool/AI/Speech/ElevenLabs/Keyterms")->GetString()),
+	auto provider = OPT_GET("Tool/AI/Speech/Provider")->GetString();
+	if (provider == "ElevenLabs" || provider == "Whisper") {
+		wxString label = _("Key terms, one per line (names, places, jargon):");
+		if (provider == "ElevenLabs")
+			label += "\n" + _("ElevenLabs charges 20% more when there are any.");
+		sizer->Add(new wxStaticText(&dialog, -1, label), wxSizerFlags().Border(wxLEFT | wxRIGHT | wxTOP));
+		keyterms = new wxTextCtrl(&dialog, -1, to_wx(OPT_GET("Tool/AI/Speech/Keyterms")->GetString()),
 			wxDefaultPosition, dialog.FromDIP(wxSize(400, 150)), wxTE_MULTILINE);
 		sizer->Add(keyterms, wxSizerFlags().Expand().Border());
 	}
@@ -314,7 +317,7 @@ std::string ChooseSpeechOptions(wxWindow *parent) {
 	std::string language = languages[choice->GetSelection()][0];
 	OPT_SET("Tool/AI/Speech/Language")->SetString(language);
 	if (keyterms)
-		OPT_SET("Tool/AI/Speech/ElevenLabs/Keyterms")->SetString(from_wx(keyterms->GetValue()));
+		OPT_SET("Tool/AI/Speech/Keyterms")->SetString(from_wx(keyterms->GetValue()));
 	return language;
 }
 

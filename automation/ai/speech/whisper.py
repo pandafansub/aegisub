@@ -10,8 +10,11 @@ Runs on NVIDIA GPUs (CUDA) or the CPU.
 import glob
 import os
 
-VERSION = 1
-_COMMON = ["faster-whisper"]
+from . import parse_keyterms
+
+VERSION = 2
+# hotwords arrived in 1.0.2
+_COMMON = ["faster-whisper>=1.0.2"]
 REQUIREMENTS = {
     # CTranslate2 loads cuBLAS and cuDNN at run time
     "cuda": _COMMON + ["nvidia-cublas-cu12", "nvidia-cudnn-cu12==9.*"],
@@ -78,8 +81,10 @@ class Provider:
                                   compute_type="float16" if cuda else "int8",
                                   cpu_threads=threads, num_workers=4,
                                   download_root=os.path.join(settings["models_dir"], "whisper"))
+        # Put in the prompt of each 30 s window, cut beyond about 220 tokens
+        self.hotwords = ", ".join(parse_keyterms(settings.get("keyterms"))) or None
 
     def transcribe(self, wav_path, language):
         segments, _ = self.model.transcribe(_load_wav(wav_path), language=_whisper_language(language), beam_size=5,
-                                            condition_on_previous_text=False)
+                                            condition_on_previous_text=False, hotwords=self.hotwords)
         return " ".join(segment.text.strip() for segment in segments)
