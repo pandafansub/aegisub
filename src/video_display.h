@@ -44,6 +44,7 @@
 
 // Prototypes
 class RetinaHelper;
+class SubtitleOverlayGL;
 class VideoController;
 class VideoOutGL;
 class VisualToolBase;
@@ -51,6 +52,7 @@ class ComboBox;
 class wxTextCtrl;
 class wxToolBar;
 struct FrameReadyEvent;
+struct SubtitlesOverlay;
 struct VideoFrame;
 
 namespace agi {
@@ -118,6 +120,17 @@ class VideoDisplay final : public wxGLCanvas {
 
 	/// Frame which will replace the currently visible frame on the next render
 	std::shared_ptr<VideoFrame> pending_frame;
+
+	/// Subtitles of the Sharp render mode, drawn over the video
+	std::unique_ptr<SubtitleOverlayGL> overlayOut;
+	/// Layer to upload on the next render, if overlay_pending; null clears it
+	std::shared_ptr<SubtitlesOverlay> pending_overlay;
+	bool overlay_pending = false;
+
+	/// Tell the video provider how the subtitles should be drawn
+	void SetRenderMode();
+	/// Tell the video provider where the video is shown, for Sharp
+	void SendOverlayGeometry(int client_w, int client_h);
 
 	std::unique_ptr<RetinaHelper> retina_helper;
 	int scale_factor;

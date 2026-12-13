@@ -47,6 +47,7 @@
 #include "project.h"
 #include "retina_helper.h"
 #include "spline_curve.h"
+#include "subtitle_overlay_gl.h"
 #include "utils.h"
 #include "video_out_gl.h"
 #include "video_controller.h"
@@ -187,12 +188,14 @@ VideoDisplay::VideoDisplay(wxToolBar *toolbar, bool freeSize, ComboBox *zoomBox,
 
 	con->videoController->Bind(EVT_FRAME_READY, &VideoDisplay::UploadFrameData, this);
 	connections = agi::signal::make_vector({
-		con->project->AddVideoProviderListener(&VideoDisplay::UpdateSize, this),
+		con->project->AddVideoProviderListener([=](AsyncVideoProvider *) { SetRenderMode(); UpdateSize(); }),
 		con->videoController->AddARChangeListener(&VideoDisplay::UpdateSize, this),
 		con->ass->AddCommitListener(&VideoDisplay::OnCommit, this),
 		OPT_SUB("Colour/Visual Tools/Guides", [=](agi::OptionValue const&) { ViewChanged(); Render(); }),
+		OPT_SUB("Video/Subtitle Render Mode", [=](agi::OptionValue const&) { SetRenderMode(); }),
 	});
 	LoadGuides();
+	SetRenderMode();
 
 	Bind(wxEVT_PAINT, std::bind(&VideoDisplay::Render, this));
 	Bind(wxEVT_SIZE, &VideoDisplay::OnSizeEvent, this);
@@ -248,8 +251,34 @@ bool VideoDisplay::InitContext() {
 }
 
 void VideoDisplay::UploadFrameData(FrameReadyEvent &evt) {
-	pending_frame = evt.frame;
+	if (evt.video_changed)
+		pending_frame = evt.frame;
+	if (evt.overlay_changed) {
+		pending_overlay = evt.overlay;
+		overlay_pending = true;
+	}
 	Render();
+}
+
+void VideoDisplay::SetRenderMode() {
+	if (auto provider = con->project->VideoProvider())
+		provider->SetRenderMode(OPT_GET("Video/Subtitle Render Mode")->GetInt());
+}
+
+void VideoDisplay::SendOverlayGeometry(int client_w, int client_h) {
+	auto provider = con->project->VideoProvider();
+	if (!provider) return;
+
+	SubtitlesOverlayGeometry geometry;
+	geometry.width = client_w;
+	geometry.height = client_h;
+	geometry.video_x = viewport_left;
+	geometry.video_y = viewport_top;
+	geometry.video_w = viewport_width;
+	geometry.video_h = viewport_height;
+	geometry.storage_w = provider->GetWidth();
+	geometry.storage_h = provider->GetHeight();
+	provider->SetOverlayGeometry(geometry);
 }
 
 void VideoDisplay::Render() try {
@@ -266,6 +295,13 @@ void VideoDisplay::Render() try {
 		if (pending_frame) {
 			videoOut->UploadFrameData(*pending_frame);
 			pending_frame.reset();
+		}
+		if (overlay_pending) {
+			if (!overlayOut)
+				overlayOut = agi::make_unique<SubtitleOverlayGL>();
+			overlayOut->SetOverlay(pending_overlay.get());
+			pending_overlay.reset();
+			overlay_pending = false;
 		}
 	}
 	catch (const VideoOutInitException& err) {
@@ -295,6 +331,11 @@ void VideoDisplay::Render() try {
 
 	int client_w, client_h;
 	GetClientSize(&client_w, &client_h);
+
+	if (overlayOut && overlayOut->HasOverlay())
+		overlayOut->Render(client_w * scale_factor, client_h * scale_factor,
+		                   viewport_left, viewport_top, viewport_width, viewport_height);
+
 	E(glViewport(0, 0, client_w * scale_factor, client_h * scale_factor));
 
 	E(glMatrixMode(GL_PROJECTION));
@@ -412,6 +453,8 @@ void VideoDisplay::PositionVideo() {
 	viewport_left += pan_x;
 	viewport_top += pan_y;
 	viewport_bottom -= pan_y;
+
+	SendOverlayGeometry(client_w, client_h);
 
 	if (tool) {
 		tool->SetClientSize(client_w, client_h);
@@ -641,9 +684,12 @@ void VideoDisplay::Unload() {
 		SetCurrent(*glContext);
 	}
 	videoOut.reset();
+	overlayOut.reset();
 	tool.reset();
 	glContext.reset();
 	pending_frame.reset();
+	pending_overlay.reset();
+	overlay_pending = false;
 }
 
 void VideoDisplay::OnCommit(int type) {

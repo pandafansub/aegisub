@@ -36,10 +36,40 @@
 
 #include <memory>
 #include <string>
+#include <tuple>
 #include <vector>
 
 class AssFile;
 struct VideoFrame;
+
+/// Where the subtitles are shown on screen, for a provider that draws them
+/// on a layer of their own
+struct SubtitlesOverlayGeometry {
+	/// Size of the area the layer covers: the visible part of the display, in pixels
+	int width = 0, height = 0;
+	/// Rectangle of the video in that area; it goes past the area when zoomed in
+	int video_x = 0, video_y = 0, video_w = 0, video_h = 0;
+	/// Resolution of the video itself
+	int storage_w = 0, storage_h = 0;
+
+	auto Tie() const { return std::tie(width, height, video_x, video_y, video_w, video_h, storage_w, storage_h); }
+	bool operator==(SubtitlesOverlayGeometry const& o) const { return Tie() == o.Tie(); }
+	bool operator!=(SubtitlesOverlayGeometry const& o) const { return Tie() != o.Tie(); }
+	bool IsValid() const {
+		return width > 0 && height > 0 && video_w > 0 && video_h > 0 && storage_w > 0 && storage_h > 0;
+	}
+};
+
+/// Subtitles drawn on a transparent layer. Only the rectangle that has
+/// subtitles in it is kept.
+struct SubtitlesOverlay {
+	/// Premultiplied BGRA, w * h pixels with no padding
+	std::vector<unsigned char> data;
+	/// Position and size of the rectangle in the area of the geometry
+	int x = 0, y = 0, w = 0, h = 0;
+	/// The geometry the layer was drawn for
+	SubtitlesOverlayGeometry geometry;
+};
 
 class SubtitlesProvider {
 	std::vector<char> buffer;
@@ -50,6 +80,13 @@ public:
 	void LoadSubtitles(AssFile *subs, int time = -1);
 	virtual void DrawSubtitles(VideoFrame &dst, double time)=0;
 	virtual void Reinitialize() { }
+
+	/// Whether the provider can draw on a layer of its own with DrawOverlay
+	virtual bool SupportsOverlay() const { return false; }
+	/// Draw the subtitles at the given time on a transparent layer
+	/// @param force Draw even if nothing changed since the last call
+	/// @return false if nothing changed since the last call, leaving out alone
+	virtual bool DrawOverlay(double time, SubtitlesOverlayGeometry const& geometry, bool force, SubtitlesOverlay &out) { return false; }
 };
 
 namespace agi { class BackgroundRunner; }

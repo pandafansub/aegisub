@@ -698,6 +698,7 @@
 			"Fast Jump Step" : 10,
 			"Show Keyframes" : true
 		},
+		"Subtitle Render Mode" : 0,
 		"Subtitle Sync" : true,
 		"Default to Video Zoom": false
 	}

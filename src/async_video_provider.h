@@ -14,6 +14,7 @@
 //
 // Aegisub Project http://www.aegisub.org/
 
+#include "include/aegisub/subtitles_provider.h"
 #include "include/aegisub/video_provider.h"
 
 #include <libaegisub/exception.h>
@@ -69,6 +70,28 @@ class AsyncVideoProvider {
 
 	std::shared_ptr<VideoFrame> ProcFrame(int frame, double time, bool raw = false);
 
+	/// Load the subtitles into the subtitles provider for a frame, if needed
+	void PrepareSubtitles(int frame, double time);
+
+	/// Subtitle render mode: 0 = Exact, drawn on the frame at the video's
+	/// resolution; 1 = Sharp, drawn on a layer of their own at the size shown
+	int render_mode = 0;
+	/// Where the display shows the video, for Sharp
+	SubtitlesOverlayGeometry overlay_geometry;
+	/// Frame last sent to the display, and whether it had the subtitles drawn on it
+	int shown_frame = -1;
+	bool shown_with_subtitles = false;
+	/// Last render mode and geometry asked for, on the main thread
+	int requested_render_mode = 0;
+	SubtitlesOverlayGeometry requested_geometry;
+	/// Buffers for the overlay, reused once the display is done with them
+	std::vector<std::shared_ptr<SubtitlesOverlay>> overlay_buffers;
+
+	/// Whether the subtitles go on a layer of their own
+	bool UseOverlay() const;
+	/// Produce the frame for the display with the subtitles on a layer of their own
+	void ProcOverlay();
+
 	/// Produce a frame if req_version is still the current version
 	void ProcAsync(uint_fast32_t req_version, bool check_updated);
 
@@ -104,6 +127,15 @@ public:
 	/// This merely queues up a request and deletes any pending requests; there
 	/// is no guarantee that the requested frame will ever actually be produced
 	void RequestFrame(int frame, double time) throw();
+
+	/// @brief Set how the subtitles are drawn for the display
+	/// @param mode 0 = Exact, on the frame at the video's resolution; 1 = Sharp,
+	///             on a layer of their own at the size shown, if the subtitles
+	///             provider can, otherwise as Exact
+	void SetRenderMode(int mode) throw();
+
+	/// @brief Set where the display shows the video, for Sharp
+	void SetOverlayGeometry(SubtitlesOverlayGeometry const& geometry) throw();
 
 	/// @brief Synchronously get a frame
 	/// @brief frame Frame number
@@ -145,10 +177,17 @@ public:
 
 /// Event which signals that a requested frame is ready
 struct FrameReadyEvent final : public wxEvent {
-	/// Frame which is ready
+	/// Frame which is ready; null if video_changed is false
 	std::shared_ptr<VideoFrame> frame;
 	/// Time which was used for subtitle rendering
 	double time;
+	/// Whether the video frame changed; if not, the display keeps the one it has
+	bool video_changed = true;
+	/// Subtitles on a layer of their own; null when they are drawn on the
+	/// frame or there are none
+	std::shared_ptr<SubtitlesOverlay> overlay;
+	/// Whether overlay replaces the layer the display has
+	bool overlay_changed = true;
 	wxEvent *Clone() const override { return new FrameReadyEvent(*this); };
 	FrameReadyEvent(std::shared_ptr<VideoFrame> frame, double time)
 	: frame(std::move(frame)), time(time) { }

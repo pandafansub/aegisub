@@ -46,6 +46,7 @@
 #include <libaegisub/hotkey.h>
 
 #include <array>
+#include <memory>
 #include <unordered_set>
 
 #include <wx/checkbox.h>
@@ -535,7 +536,30 @@ void Advanced_Video(wxTreebook *book, Preferences *parent) {
 	p->OptionChoice(expert, _("Video provider"), vp_choice, "Video/Provider");
 
 	wxArrayString sp_choice = to_wx(SubtitlesProviderFactory::GetClasses());
-	p->OptionChoice(expert, _("Subtitles provider"), sp_choice, "Subtitle/Provider");
+	auto subs_provider = p->OptionChoice(expert, _("Subtitles provider"), sp_choice, "Subtitle/Provider");
+
+	const wxString srm_arr[] = { _("Exact (legacy)"), _("Sharp (new)") };
+	wxArrayString srm_choice(2, srm_arr);
+	auto render_mode = p->OptionChoice(expert, _("Subtitle render mode"), srm_choice, "Video/Subtitle Render Mode");
+	render_mode->SetToolTip(_("Exact draws the subtitles on the frame at the video's resolution, pixel for pixel as they come out of an encode. Sharp draws them at the size they are shown, so they stay sharp when zoomed in; it needs libass, and other subtitles providers always use Exact."));
+
+	// Only libass draws Sharp. With another provider the
+	// choice shows Exact and is disabled; the saved value is left alone.
+	auto chosen_mode = std::make_shared<int>(render_mode->GetSelection());
+	render_mode->Bind(wxEVT_COMBOBOX, [=](wxCommandEvent &evt) {
+		*chosen_mode = render_mode->GetSelection();
+		evt.Skip();
+	});
+	auto update_render_mode = [=] {
+		bool libass = subs_provider->GetValue() == "libass";
+		render_mode->Enable(libass);
+		render_mode->SetSelection(libass ? *chosen_mode : 0);
+	};
+	subs_provider->Bind(wxEVT_COMBOBOX, [=](wxCommandEvent &evt) {
+		update_render_mode();
+		evt.Skip();
+	});
+	update_render_mode();
 
 
 #ifdef WITH_AVISYNTH

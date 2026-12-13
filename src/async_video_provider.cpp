@@ -36,20 +36,19 @@ enum {
 	SUBS_FILE_ALREADY_LOADED = -2
 };
 
-std::shared_ptr<VideoFrame> AsyncVideoProvider::ProcFrame(int frame_number, double time, bool raw) {
-	// Find an unused buffer to use or allocate a new one if needed
-	std::shared_ptr<VideoFrame> frame;
-	for (auto& buffer : buffers) {
-		if (buffer.use_count() == 1) {
-			frame = buffer;
-			break;
-		}
+/// A buffer of the pool that nothing else uses any longer, or a new one
+template<typename T>
+static std::shared_ptr<T> Reuse(std::vector<std::shared_ptr<T>> &pool) {
+	for (auto& buffer : pool) {
+		if (buffer.use_count() == 1)
+			return buffer;
 	}
+	pool.push_back(std::make_shared<T>());
+	return pool.back();
+}
 
-	if (!frame) {
-		frame = std::make_shared<VideoFrame>();
-		buffers.push_back(frame);
-	}
+std::shared_ptr<VideoFrame> AsyncVideoProvider::ProcFrame(int frame_number, double time, bool raw) {
+	auto frame = Reuse(buffers);
 
 	try {
 		source_provider->GetFrame(frame_number, *frame);
@@ -58,6 +57,17 @@ std::shared_ptr<VideoFrame> AsyncVideoProvider::ProcFrame(int frame_number, doub
 
 	if (raw || !subs_provider || !subs) return frame;
 
+	PrepareSubtitles(frame_number, time);
+
+	try {
+		subs_provider->DrawSubtitles(*frame, time / 1000.);
+	}
+	catch (agi::UserCancelException const&) { }
+
+	return frame;
+}
+
+void AsyncVideoProvider::PrepareSubtitles(int frame_number, double time) {
 	try {
 		if (single_frame != frame_number && single_frame != SUBS_FILE_ALREADY_LOADED) {
 			// Generally edits and seeks come in groups; if the last thing done
@@ -78,13 +88,42 @@ std::shared_ptr<VideoFrame> AsyncVideoProvider::ProcFrame(int frame_number, doub
 		}
 	}
 	catch (agi::Exception const& err) { throw SubtitlesProviderErrorEvent(err.GetMessage()); }
+}
 
+bool AsyncVideoProvider::UseOverlay() const {
+	return render_mode == 1 && subs_provider && subs_provider->SupportsOverlay() && overlay_geometry.IsValid();
+}
+
+void AsyncVideoProvider::ProcOverlay() {
+	// The video is sent again only when it is a new frame or the one shown
+	// has the subtitles drawn on it
+	bool video_changed = shown_frame != frame_number || shown_with_subtitles;
+	std::shared_ptr<VideoFrame> frame;
+	if (video_changed)
+		frame = ProcFrame(frame_number, time, true);
+
+	PrepareSubtitles(frame_number, time);
+
+	auto overlay = Reuse(overlay_buffers);
+
+	bool overlay_changed = false;
 	try {
-		subs_provider->DrawSubtitles(*frame, time / 1000.);
+		// Forced when the display has no layer, as it shows the subtitles on the frame
+		overlay_changed = subs_provider->DrawOverlay(time / 1000., overlay_geometry, shown_with_subtitles, *overlay);
 	}
 	catch (agi::UserCancelException const&) { }
 
-	return frame;
+	if (!video_changed && !overlay_changed) return;
+	shown_frame = frame_number;
+	shown_with_subtitles = false;
+
+	auto evt = new FrameReadyEvent(std::move(frame), time);
+	evt->SetEventType(EVT_FRAME_READY);
+	evt->video_changed = video_changed;
+	evt->overlay_changed = overlay_changed;
+	if (overlay_changed)
+		evt->overlay = std::move(overlay);
+	parent->QueueEvent(evt);
 }
 
 VideoFrame AsyncVideoProvider::GetBlankFrame(bool white) {
@@ -189,12 +228,43 @@ void AsyncVideoProvider::UpdateSubtitles(const AssFile *new_subs, const AssDialo
 	});
 }
 
+void AsyncVideoProvider::SetRenderMode(int mode) throw() {
+	if (mode == requested_render_mode) return;
+	requested_render_mode = mode;
+
+	uint_fast32_t req_version = ++version;
+	worker->Async([=]{
+		render_mode = mode;
+		ProcAsync(req_version, false);
+	});
+}
+
+void AsyncVideoProvider::SetOverlayGeometry(SubtitlesOverlayGeometry const& geometry) throw() {
+	if (geometry == requested_geometry) return;
+	requested_geometry = geometry;
+
+	// Not drawing on a layer: keep the geometry for later, without a new
+	// version, which would drop a frame request still in the queue
+	if (requested_render_mode != 1 || !subs_provider || !subs_provider->SupportsOverlay()) {
+		worker->Async([=]{ overlay_geometry = geometry; });
+		return;
+	}
+
+	uint_fast32_t req_version = ++version;
+	worker->Async([=]{
+		overlay_geometry = geometry;
+		ProcAsync(req_version, false);
+	});
+}
+
 void AsyncVideoProvider::RequestFrame(int new_frame, double new_time) throw() {
 	uint_fast32_t req_version = ++version;
 
 	worker->Async([=]{
 		time = new_time;
 		frame_number = new_frame;
+		// Sent in full, as the display asking may not have the frame yet
+		shown_frame = -1;
 		ProcAsync(req_version, false);
 	});
 }
@@ -247,9 +317,16 @@ void AsyncVideoProvider::ProcAsync(uint_fast32_t req_version, bool check_updated
 	last_rendered = frame_number;
 
 	try {
+		if (UseOverlay()) {
+			ProcOverlay();
+			return;
+		}
+
 		FrameReadyEvent *evt = new FrameReadyEvent(ProcFrame(frame_number, time), time);
 		evt->SetEventType(EVT_FRAME_READY);
 		parent->QueueEvent(evt);
+		shown_frame = frame_number;
+		shown_with_subtitles = true;
 	}
 	catch (wxEvent const& err) {
 		// Pass error back to parent thread
