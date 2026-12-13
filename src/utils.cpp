@@ -51,6 +51,9 @@
 #include <unicode/unistr.h>
 #include <wx/clipbrd.h>
 #include <wx/filedlg.h>
+#include <wx/filefn.h>
+#include <wx/filename.h>
+#include <wx/msgdlg.h>
 #include <wx/stdpaths.h>
 #include <wx/window.h>
 
@@ -308,13 +311,66 @@ wxString FontFace(std::string opt_prefix) {
 	return to_wx(value);
 }
 
+/// The filename with the extension of the chosen filter, if the filter has a
+/// single one and the name doesn't end with it. Save dialogs on Windows add
+/// it themselves, those of GTK don't, and the file's format is chosen by it.
+static wxString AddFilterExtension(wxString const& filename, wxString const& wildcard, int filter_index) {
+	wxArrayString descriptions, filters;
+	wxParseCommonDialogsFilter(wildcard, descriptions, filters);
+	if (filter_index < 0 || filter_index >= (int)filters.size())
+		return filename;
+
+	wxString const& pattern = filters[filter_index];
+	if (!pattern.StartsWith("*.") || pattern.find_first_of("*?;", 1) != wxString::npos)
+		return filename;
+	wxString ext = pattern.Mid(1);
+	return filename.Lower().EndsWith(ext.Lower()) ? filename : filename + ext;
+}
+
 static agi::fs::path FileSelector(wxString const& message, std::string const& option_name, std::string const& default_filename, std::string const& default_extension, std::string const& wildcard, int flags, wxWindow *parent, agi::fs::path const& initial_dir = agi::fs::path()) {
 	wxString path;
 	if (!initial_dir.empty())
 		path = initial_dir.wstring();
 	else if (!option_name.empty())
 		path = to_wx(OPT_GET(option_name)->GetString());
-	agi::fs::path filename = wxFileSelector(message, path, to_wx(default_filename), to_wx(default_extension), to_wx(wildcard), flags, parent).wx_str();
+
+	wxString wx_wildcard = to_wx(wildcard);
+	if (wx_wildcard.empty() && !default_extension.empty())
+		wx_wildcard = "*." + to_wx(default_extension);
+
+	wxString name = to_wx(default_filename);
+	wxString selected;
+	int filter_index = -1;
+	for (;;) {
+		wxFileDialog dialog(parent, message, path, name, wx_wildcard, flags);
+		if (filter_index >= 0)
+			dialog.SetFilterIndex(filter_index);
+		else
+			dialog.SetFilterIndexFromExt(to_wx(default_extension));
+		if (dialog.ShowModal() != wxID_OK)
+			return agi::fs::path();
+
+		selected = dialog.GetPath();
+		if (!(flags & wxFD_SAVE)) break;
+
+		filter_index = dialog.GetFilterIndex();
+		wxString with_ext = AddFilterExtension(selected, wx_wildcard, filter_index);
+		if (with_ext == selected) break;
+		selected = with_ext;
+
+		// The dialog asked about overwriting the name without the extension
+		if (!(flags & wxFD_OVERWRITE_PROMPT) || !wxFileExists(selected) ||
+			wxMessageBox(wxString::Format(_("File '%s' already exists, do you really want to overwrite it?"), selected),
+			             _("Confirm"), wxYES_NO | wxICON_QUESTION, parent) == wxYES)
+			break;
+
+		// Back to the dialog, at the same place
+		wxFileName fn(selected);
+		path = fn.GetPath();
+		name = fn.GetFullName();
+	}
+
+	agi::fs::path filename = selected.wx_str();
 	if (!filename.empty() && !option_name.empty())
 		OPT_SET(option_name)->SetString(filename.parent_path().string());
 	return filename;
