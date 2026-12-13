@@ -22,7 +22,6 @@ jobs:
     env:
       # Needed for ccache hits on files built with precompiled headers
       CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
-      MACOSX_DEPLOYMENT_TARGET: ${{ matrix.config.macos_target }}
 
     strategy:
       fail-fast: false
@@ -82,15 +81,6 @@ jobs:
               -Davisynth=enabled
               -Dbestsource=enabled
               -Dvapoursynth=enabled
-          - {
-            name: macOS (.dmg),
-            id: macos,
-            os: macos-15-intel,
-            buildtype: release,
-            # CGDisplayCreateImageForRect (colour picker) is unavailable from macOS 15
-            macos_target: '11.0',
-            args: -Ddefault_library=static -Dbuild_osx_bundle=true -Dlocal_boost=true -Dlocal_wx=true -Dvapoursynth=enabled --force-fallback-for=ffms2,hunspell
-          }
 
     steps:
       - uses: actions/checkout@v4
@@ -121,17 +111,6 @@ jobs:
           pushd gettext/bin
           Get-Location | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           popd
-
-      - name: Install dependencies (MacOS)
-        if: startsWith(matrix.config.os, 'macos-')
-        run: |
-          export HOMEBREW_NO_INSTALL_CLEANUP=1
-          export HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1
-          # Skip brew update for now, see https://github.com/actions/setup-python/issues/577
-          # brew update
-          brew install ninja
-          brew install libass zlib ffms2 fftw libpng
-          brew install pulseaudio  # NO OpenAL in github CI
 
       - name: Install dependencies (Linux)
         if: startsWith(matrix.config.os, 'ubuntu-')
@@ -209,21 +188,6 @@ jobs:
           name: aegisub-windows-portable
           path: build/aegisub-portable-64.zip
       
-      # macOS artifacts
-      - name: Generate macOS installer
-        if: startsWith(matrix.config.os, 'macos-')
-        run: |
-          meson compile osx-bundle -C build
-          meson compile osx-build-dmg -C build
-
-      - name: Upload artifacts - macOS dmg
-        uses: actions/upload-artifact@v4
-        if: startsWith(matrix.config.os, 'macos-')
-        with:
-          name: aegisub-macos-dmg
-          path: build/Aegisub-*.dmg
-          if-no-files-found: error
-
       # Linux artifacts (.deb, for the Ubuntu release it was built on)
       - name: Generate .deb
         if: matrix.config.deb
@@ -320,7 +284,6 @@ jobs:
           mkdir release
           cp artifacts/aegisub-windows-installer/Aegisub-*.exe "release/Aegisub-${version}-x64-setup.exe"
           cp artifacts/aegisub-windows-portable/aegisub-portable-64.zip "release/Aegisub-${version}-x64-portable.zip"
-          cp artifacts/aegisub-macos-dmg/Aegisub-*.dmg "release/Aegisub-${version}-macOS.dmg"
           cp artifacts/aegisub-linux-appimage/*.AppImage "release/Aegisub-${version}-x86_64.AppImage"
           cp artifacts/aegisub-linux-deb/*.deb release/
           ls -l release
