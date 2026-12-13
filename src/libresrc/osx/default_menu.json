@@ -200,6 +200,8 @@
         { "command" : "audio/extract_vocals" },
         { "command" : "audio/speech_to_text" },
         { "command" : "audio/auto_timer" },
+        { "command" : "audio/split" },
+        { "command" : "audio/split_mode" },
         { "recent" : "Audio" },
         {},
         { "command" : "audio/view/spectrum" },

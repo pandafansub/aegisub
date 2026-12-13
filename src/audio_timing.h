@@ -39,6 +39,8 @@ namespace agi { struct Context; }
 
 #include "audio_marker.h"
 
+#include <vector>
+
 /// @class AudioTimingController
 /// @brief Base class for objects controlling audio timing
 ///
@@ -187,3 +189,20 @@ std::unique_ptr<AudioTimingController> CreateDialogueTimingController(agi::Conte
 /// @param c Project context
 /// @param kara Karaoke model
 std::unique_ptr<AudioTimingController> CreateKaraokeTimingController(agi::Context *c, AssKaraoke *kara, agi::signal::Connection& file_changed);
+
+/// @brief Create an audio timing controller for the advanced split mode
+/// @param c Project context
+std::unique_ptr<AudioTimingController> CreateSplitTimingController(agi::Context *c);
+
+/// Shortest line a split makes: anything shorter is lost when times are
+/// rounded to the centiseconds the file stores
+const int min_split_length = 10;
+
+/// @brief Split a line into one line for each range, as one undo step
+/// @param c      Project context
+/// @param line   Line to split, which becomes the first of the new lines
+/// @param ranges Times of the new lines, in order
+/// @return The new lines, in order
+///
+/// The line's text goes to the new lines as the Audio/Split Text option says.
+std::vector<AssDialogue *> SplitLine(agi::Context *c, AssDialogue *line, std::vector<TimeRange> const& ranges);

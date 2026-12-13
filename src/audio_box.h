@@ -87,6 +87,9 @@ public:
 
 	void ShowKaraokeBar(bool show);
 
+	/// Time in milliseconds under the mouse, or -1 when it is not on the audio
+	int GetMouseTime() const;
+
 	/// @brief Scroll the audio display
 	/// @param pixel_amount Number of pixels to scroll the view
 	///

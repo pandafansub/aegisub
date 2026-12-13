@@ -106,6 +106,10 @@ class AudioKaraoke final : public wxWindow {
 	wxFont split_font; ///< Font used in the split/join interface
 
 	bool enabled = false; ///< Is karaoke mode enabled?
+	bool split_mode = false; ///< Is the advanced split mode enabled?
+
+	/// Give the audio the timing controller of the current mode
+	void SetTimingController();
 
 	wxButton *accept_button; ///< Accept pending splits button
 	wxButton *cancel_button; ///< Revert pending changes
@@ -158,4 +162,10 @@ public:
 
 	/// Enable or disable karaoke mode
 	void SetEnabled(bool enable);
+
+	/// Is the advanced split mode currently enabled?
+	bool IsSplitMode() const { return split_mode; }
+
+	/// Enable or disable the advanced split mode, which turns off karaoke mode
+	void SetSplitMode(bool enable);
 };

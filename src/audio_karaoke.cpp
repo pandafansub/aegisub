@@ -129,16 +129,32 @@ void AudioKaraoke::OnAudioOpened(agi::AudioProvider *provider) {
 
 void AudioKaraoke::SetEnabled(bool en) {
 	enabled = en;
+	if (enabled)
+		split_mode = false;
 
 	c->audioBox->ShowKaraokeBar(enabled);
 	if (enabled) {
 		LoadFromLine();
-		c->audioController->SetTimingController(CreateKaraokeTimingController(c, kara.get(), file_changed));
 		Refresh(false);
 	}
-	else {
+	SetTimingController();
+}
+
+void AudioKaraoke::SetSplitMode(bool en) {
+	split_mode = en;
+	if (split_mode && enabled)
+		SetEnabled(false);
+	else
+		SetTimingController();
+}
+
+void AudioKaraoke::SetTimingController() {
+	if (enabled)
+		c->audioController->SetTimingController(CreateKaraokeTimingController(c, kara.get(), file_changed));
+	else if (split_mode)
+		c->audioController->SetTimingController(CreateSplitTimingController(c));
+	else
 		c->audioController->SetTimingController(CreateDialogueTimingController(c));
-	}
 }
 
 void AudioKaraoke::OnSize(wxSizeEvent &evt) {

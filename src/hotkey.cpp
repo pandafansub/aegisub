@@ -52,6 +52,11 @@ namespace {
 		{nullptr}
 	};
 
+	const char *added_hotkeys_audio_split[][3] = {
+		{"audio/split", "Audio", "Y"},
+		{nullptr}
+	};
+
 	const char *added_hotkeys_minimize[][3] = {
 		{"app/minimize", "Default", "Ctrl-M"},
 		{nullptr}
@@ -122,6 +127,11 @@ void init() {
 
 		hotkey::inst->SetHotkeyMap(std::move(hk_map));
 		migrations.emplace_back("duplicate -> split");
+	}
+
+	if (boost::find(migrations, "audio/split") == end(migrations)) {
+		migrate_hotkeys(added_hotkeys_audio_split);
+		migrations.emplace_back("audio/split");
 	}
 
 #ifdef __WXMAC__

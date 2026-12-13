@@ -130,6 +130,9 @@ class AudioDisplay: public wxWindow {
 	/// Zoom level given as a number, see SetZoomLevel for details
 	int zoom_level;
 
+	/// Time in milliseconds under the mouse, or -1 when it is not on the display
+	int mouse_time = -1;
+
 	/// Absolute pixel position of the tracking cursor (mouse or playback)
 	int track_cursor_pos = -1;
 	/// Label to show by track cursor
@@ -209,6 +212,9 @@ class AudioDisplay: public wxWindow {
 public:
 	AudioDisplay(wxWindow *parent, AudioController *controller, agi::Context *context);
 	~AudioDisplay();
+
+	/// Time in milliseconds under the mouse, or -1 when it is not on the display
+	int GetMouseTime() const { return mouse_time; }
 
 	/// @brief Scroll the audio display
 	/// @param pixel_amount Number of pixels to scroll the view

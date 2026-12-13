@@ -35,6 +35,7 @@
 #include "audio_renderer_spectrum.h"
 #include "audio_renderer_waveform.h"
 #include "audio_timing.h"
+#include "command/command.h"
 #include "compat.h"
 #include "format.h"
 #include "include/aegisub/context.h"
@@ -1039,6 +1040,7 @@ void AudioDisplay::OnMouseEnter(wxMouseEvent&)
 
 void AudioDisplay::OnMouseLeave(wxMouseEvent&)
 {
+	mouse_time = -1;
 	if (!controller->IsPlaying())
 		RemoveTrackCursor();
 }
@@ -1057,6 +1059,7 @@ void AudioDisplay::OnMouseEvent(wxMouseEvent& event)
 		SetFocus();
 
 	const int mouse_x = event.GetPosition().x;
+	mouse_time = GetClientRect().Contains(event.GetPosition()) ? TimeFromRelativeX(mouse_x) : -1;
 
 	// Scroll the display after a mouse-up near one of the edges
 	if ((event.LeftUp() || event.RightUp()) && OPT_GET("Audio/Auto/Scroll")->GetBool())
@@ -1077,6 +1080,17 @@ void AudioDisplay::OnMouseEvent(wxMouseEvent& event)
 	{
 		context->videoController->JumpToTime(TimeFromRelativeX(mouse_x), agi::vfr::EXACT);
 		return;
+	}
+
+	// Ctrl+right-click splits the line where it is clicked
+	if (event.RightDown() && event.CmdDown())
+	{
+		cmd::Command *split = cmd::get("audio/split");
+		if (split->Validate(context))
+		{
+			(*split)(context);
+			return;
+		}
 	}
 
 	if (event.Moving() && !controller->IsPlaying())

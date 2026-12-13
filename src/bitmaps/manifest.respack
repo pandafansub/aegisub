@@ -61,6 +61,16 @@ button/button_audio_commit_24.png
 button/button_audio_commit_32.png
 button/button_audio_commit_48.png
 button/button_audio_commit_64.png
+button/button_audio_split_16.png
+button/button_audio_split_24.png
+button/button_audio_split_32.png
+button/button_audio_split_48.png
+button/button_audio_split_64.png
+button/button_audio_split_mode_16.png
+button/button_audio_split_mode_24.png
+button/button_audio_split_mode_32.png
+button/button_audio_split_mode_48.png
+button/button_audio_split_mode_64.png
 button/button_audio_goto_16.png
 button/button_audio_goto_24.png
 button/button_audio_goto_32.png

@@ -218,6 +218,10 @@ void AudioBox::OnAudioOpen() {
 	controller->SetVolume(pow(mid(1, VolumeBar->GetValue(), 100) / 50.0, 3));
 }
 
+int AudioBox::GetMouseTime() const {
+	return audioDisplay->GetMouseTime();
+}
+
 void AudioBox::ShowKaraokeBar(bool show) {
 	wxSizer *panel_sizer = panel->GetSizer();
 	if (panel_sizer->IsShown(context->karaoke) == show) return;

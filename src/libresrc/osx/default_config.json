@@ -81,6 +81,7 @@
 			"Enable" : true
 		},
 		"Spectrum" : true,
+		"Split Text" : 0,
 		"Start Drag Sensitivity" : 8,
 		"Track Cursor" : {
 			"Font Face" : ""
@@ -109,6 +110,7 @@
 			"Play Cursor" : "rgb(255,255,255)",
 			"Seconds Line" : "rgb(0,100,255)",
 			"Spectrum" : "Icy Blue",
+			"Split Boundaries" : "rgb(255,128,0)",
 			"Syllable Boundaries" : "rgb(255,255,0)",
 			"Waveform" : "Green"
 		},
@@ -483,17 +485,33 @@
 			"Device" : "Auto",
 			"Separation Model" : "Kim_Vocal_2.onnx",
 			"Speech" : {
+				"ElevenLabs" : {
+					"API Key" : "",
+					"Model" : "scribe_v2"
+				},
 				"Google" : {
 					"Credentials" : "",
 					"Location" : "us",
 					"Model" : "chirp_3"
 				},
+				"Keyterms" : "",
 				"Language" : "auto",
 				"Provider" : "Whisper",
 				"Whisper" : {
 					"Model" : "large-v3-turbo"
 				}
 			}
+		},
+		"Auto Timer" : {
+			"Auto Threshold" : true,
+			"Auto Margin" : 6.0,
+			"Lead In" : 0,
+			"Lead Out" : 0,
+			"Max Duration" : 0,
+			"Min Silence" : 250,
+			"Min Speech" : 100,
+			"Selected Lines Only" : false,
+			"Threshold" : -50.0
 		},
 		"Colour Picker" : {
 			"Mode" : 4,
@@ -548,6 +566,7 @@
 			"Affect" : 0,
 			"Field" : 0,
 			"Match Case" : false,
+			"Match Diacritics" : false,
 			"RegExp" : false,
 			"Skip Comments" : false,
 			"Skip Tags" : false
@@ -692,6 +711,7 @@
 			"Fast Jump Step" : 10,
 			"Show Keyframes" : true
 		},
+		"Subtitle Render Mode" : 0,
 		"Subtitle Sync" : true,
 		"Default to Video Zoom": false
 	}

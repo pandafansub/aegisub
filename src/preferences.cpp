@@ -149,6 +149,10 @@ void Audio(wxTreebook *book, Preferences *parent) {
 	p->CellSkip(general);
 	p->OptionAdd(general, _("Include commented inactive lines"), "Audio/Display/Draw/Inactive Comments");
 
+	const wxString split_text_arr[] = { _("Split at the text cursor"), _("Keep in all lines"), _("Keep in the first line") };
+	wxArrayString choice_split_text(3, split_text_arr);
+	p->OptionChoice(general, _("Text when splitting lines"), choice_split_text, "Audio/Split Text");
+
 	auto display = p->PageSizer(_("Display Visual Options"));
 	p->OptionAdd(display, _("Keyframes in dialogue mode"), "Audio/Display/Draw/Keyframes in Dialogue Mode");
 	p->OptionAdd(display, _("Keyframes in karaoke mode"), "Audio/Display/Draw/Keyframes in Karaoke Mode");
@@ -270,6 +274,7 @@ void Interface_Colours(wxTreebook *book, Preferences *parent) {
 	p->OptionAdd(audio, _("Line boundary end"), "Colour/Audio Display/Line boundary End");
 	p->OptionAdd(audio, _("Line boundary inactive line"), "Colour/Audio Display/Line Boundary Inactive Line");
 	p->OptionAdd(audio, _("Syllable boundaries"), "Colour/Audio Display/Syllable Boundaries");
+	p->OptionAdd(audio, _("Split boundaries"), "Colour/Audio Display/Split Boundaries");
 	p->OptionAdd(audio, _("Seconds boundaries"), "Colour/Audio Display/Seconds Line");
 
 	auto syntax = p->PageSizer(_("Syntax Highlighting"));

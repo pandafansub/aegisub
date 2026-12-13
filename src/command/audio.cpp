@@ -701,6 +701,55 @@ struct audio_vertical_link final : public Command {
 	}
 };
 
+struct audio_split final : public validate_audio_open {
+	CMD_NAME("audio/split")
+	CMD_ICON(button_audio_split)
+	STR_MENU("&Split Line at Audio Position")
+	STR_DISP("Split Line at Audio Position")
+	STR_HELP("Split the active line in two where the mouse is on the audio, or else at the playback or video position")
+
+	bool Validate(const agi::Context *c) override {
+		return validate_audio_open::Validate(c)
+			&& c->audioController->GetTimingController()
+			&& c->selectionController->GetActiveLine()
+			&& !c->karaoke->IsEnabled()
+			&& !c->karaoke->IsSplitMode();
+	}
+
+	void operator()(agi::Context *c) override {
+		int ms = c->audioBox->GetMouseTime();
+		if (ms < 0 && c->audioController->IsPlaying())
+			ms = c->audioController->GetPlaybackPosition();
+		if (ms < 0 && c->project->VideoProvider())
+			ms = c->videoController->TimeAtFrame(c->videoController->GetFrameN());
+		if (ms < 0) return;
+
+		TimeRange line = c->audioController->GetTimingController()->GetActiveLineRange();
+		if (ms - line.begin() < min_split_length || line.end() - ms < min_split_length) return;
+
+		SplitLine(c, c->selectionController->GetActiveLine(), {
+			TimeRange(line.begin(), ms),
+			TimeRange(ms, line.end())
+		});
+	}
+};
+
+struct audio_split_mode final : public Command {
+	CMD_NAME("audio/split_mode")
+	CMD_ICON(button_audio_split_mode)
+	STR_MENU("Toggle advanced split mode")
+	STR_DISP("Toggle advanced split mode")
+	STR_HELP("Toggle the advanced split mode, where the parts of a line marked on the audio are dropped and the rest become lines of their own")
+	CMD_TYPE(COMMAND_TOGGLE)
+
+	bool IsActive(const agi::Context *c) override {
+		return c->karaoke->IsSplitMode();
+	}
+	void operator()(agi::Context *c) override {
+		c->karaoke->SetSplitMode(!c->karaoke->IsSplitMode());
+	}
+};
+
 struct audio_karaoke final : public Command {
 	CMD_NAME("audio/karaoke")
 	CMD_ICON(kara_mode)
@@ -746,6 +795,8 @@ namespace cmd {
 		reg(agi::make_unique<audio_play_to_end>());
 		reg(agi::make_unique<audio_play_toggle>());
 		reg(agi::make_unique<audio_save_clip>());
+		reg(agi::make_unique<audio_split>());
+		reg(agi::make_unique<audio_split_mode>());
 		reg(agi::make_unique<audio_extract_vocals>());
 		reg(agi::make_unique<audio_speech_to_text>());
 		reg(agi::make_unique<audio_auto_timer>());

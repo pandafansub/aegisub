@@ -76,6 +76,9 @@
 		"audio/scroll/right" : [
 			"F"
 		],
+		"audio/split" : [
+			"Y"
+		],
 		"audio/stop" : [
 			"H"
 		],

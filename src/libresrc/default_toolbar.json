@@ -16,6 +16,7 @@
         "time/lead/out",
         "",
         "audio/commit",
+        "audio/split",
         "audio/go_to",
         "",
         "audio/opt/autocommit",
@@ -24,7 +25,8 @@
         "audio/opt/spectrum",
         "app/toggle/global_hotkeys",
         "",
-        "audio/karaoke"
+        "audio/karaoke",
+        "audio/split_mode"
     ],
     "main" : [
         "subtitle/new",

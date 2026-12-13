@@ -81,6 +81,7 @@
 			"Enable" : true
 		},
 		"Spectrum" : true,
+		"Split Text" : 0,
 		"Start Drag Sensitivity" : 8,
 		"Track Cursor" : {
 			"Font Face" : ""
@@ -109,6 +110,7 @@
 			"Play Cursor" : "rgb(255,255,255)",
 			"Seconds Line" : "rgb(0,100,255)",
 			"Spectrum" : "Icy Blue",
+			"Split Boundaries" : "rgb(255,128,0)",
 			"Syllable Boundaries" : "rgb(255,255,0)",
 			"Waveform" : "Green"
 		},
