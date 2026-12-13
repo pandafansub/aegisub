@@ -32,6 +32,10 @@ struct SpeechOptions {
 	double threshold = -50;
 	/// How far above the noise floor the automatic threshold is, in dB
 	double auto_margin = 6;
+	/// Speech is also split at pauses under the threshold plus this, in dB,
+	/// as breath or leftover noise often keeps them over the threshold. 0 to
+	/// only split at silences under the threshold.
+	double pause_margin = 15;
 	/// Shortest silence that separates two stretches of speech, in ms
 	int min_silence = 250;
 	/// Shortest stretch of speech kept, in ms

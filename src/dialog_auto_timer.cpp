@@ -70,6 +70,7 @@ bool ChooseOptions(wxWindow *parent, bool has_selection, agi::SpeechOptions &opt
 	grid->AddSpacer(0);
 	auto margin = add_double(_("Above the noise floor by (dB)"), "Tool/Auto Timer/Auto Margin", 0, 40);
 	auto threshold = add_double(_("Silence threshold (dBFS)"), "Tool/Auto Timer/Threshold", -100, 0);
+	auto pause_margin = add_double(_("Split at pauses under the threshold + (dB, 0 for none)"), "Tool/Auto Timer/Pause Margin", 0, 40);
 	auto min_silence = add_spin(_("Shortest silence between lines (ms)"), "Tool/Auto Timer/Min Silence", 10, 10000);
 	auto min_speech = add_spin(_("Shortest line (ms)"), "Tool/Auto Timer/Min Speech", 10, 10000);
 	auto max_duration = add_spin(_("Longest line (ms, 0 for no limit)"), "Tool/Auto Timer/Max Duration", 0, 600000);
@@ -101,6 +102,7 @@ bool ChooseOptions(wxWindow *parent, bool has_selection, agi::SpeechOptions &opt
 	OPT_SET("Tool/Auto Timer/Auto Threshold")->SetBool(options.auto_threshold = auto_threshold->GetValue());
 	OPT_SET("Tool/Auto Timer/Auto Margin")->SetDouble(options.auto_margin = margin->GetValue());
 	OPT_SET("Tool/Auto Timer/Threshold")->SetDouble(options.threshold = threshold->GetValue());
+	OPT_SET("Tool/Auto Timer/Pause Margin")->SetDouble(options.pause_margin = pause_margin->GetValue());
 	OPT_SET("Tool/Auto Timer/Min Silence")->SetInt(options.min_silence = min_silence->GetValue());
 	OPT_SET("Tool/Auto Timer/Min Speech")->SetInt(options.min_speech = min_speech->GetValue());
 	OPT_SET("Tool/Auto Timer/Max Duration")->SetInt(options.max_duration = max_duration->GetValue());

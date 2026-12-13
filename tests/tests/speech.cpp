@@ -187,3 +187,64 @@ TEST(lagi_speech, vocals_have_silence_between_speech) {
 	EXPECT_FALSE(levels.LooksLikeVocals());
 	EXPECT_NEAR(0.05, levels.silent_share, 0.01);
 }
+
+TEST(lagi_speech, splits_at_pauses_over_the_threshold) {
+	// Between two sentences, soft ends of about -53 dBFS, over the -60
+	// threshold but under the -45 the pause margin gives, and a silence too
+	// short to split them on its own
+	SpeechAudio audio(5);
+	audio.Add(1000, 2000).Add(2000, 2100, 100).Add(2300, 2400, 100).Add(2400, 3400);
+
+	auto ranges = Find(audio, 0, 5000, agi::SpeechOptions());
+	ASSERT_EQ(2u, ranges.size());
+	EXPECT_EQ(1000, ranges[0].start);
+	EXPECT_EQ(2100, ranges[0].end);
+	EXPECT_EQ(2300, ranges[1].start);
+	EXPECT_EQ(3400, ranges[1].end);
+
+	agi::SpeechOptions opt;
+	opt.pause_margin = 0;
+	ranges = Find(audio, 0, 5000, opt);
+	ASSERT_EQ(1u, ranges.size());
+	EXPECT_EQ(1000, ranges[0].start);
+	EXPECT_EQ(3400, ranges[0].end);
+}
+
+TEST(lagi_speech, keeps_short_pauses_and_soft_speech) {
+	SpeechAudio audio(8);
+	// Pause shorter than the shortest silence
+	audio.Add(1000, 2000).Add(2000, 2200, 100).Add(2200, 3000);
+	// Soft speech on its own, and a soft end
+	audio.Add(4000, 5000, 100);
+	audio.Add(6000, 7000).Add(7000, 7500, 100);
+
+	auto ranges = Find(audio, 0, 8000, agi::SpeechOptions());
+	ASSERT_EQ(3u, ranges.size());
+	EXPECT_EQ(1000, ranges[0].start);
+	EXPECT_EQ(3000, ranges[0].end);
+	EXPECT_EQ(4000, ranges[1].start);
+	EXPECT_EQ(5000, ranges[1].end);
+	EXPECT_EQ(6000, ranges[2].start);
+	EXPECT_EQ(7500, ranges[2].end);
+}
+
+TEST(lagi_speech, splits_in_the_middle_of_pauses_over_the_threshold) {
+	SpeechAudio audio(5);
+	audio.Add(1000, 2000).Add(2000, 2400, 100).Add(2400, 3400);
+
+	auto ranges = Find(audio, 0, 5000, agi::SpeechOptions());
+	ASSERT_EQ(2u, ranges.size());
+	EXPECT_EQ(2200, ranges[0].end);
+	EXPECT_EQ(2200, ranges[1].start);
+}
+
+TEST(lagi_speech, does_not_split_off_short_pieces) {
+	// The sound after the pause is shorter than the shortest line
+	SpeechAudio audio(5);
+	audio.Add(1000, 2000).Add(2000, 2400, 100).Add(2400, 2460);
+
+	auto ranges = Find(audio, 0, 5000, agi::SpeechOptions());
+	ASSERT_EQ(1u, ranges.size());
+	EXPECT_EQ(1000, ranges[0].start);
+	EXPECT_EQ(2460, ranges[0].end);
+}

@@ -64,6 +64,44 @@ void Split(std::vector<float> const& levels, Run run, int64_t max_windows, int64
 	Split(levels, {run.begin, quietest, run.split_begin, true}, max_windows, min_windows, out);
 	Split(levels, {quietest, run.end, true, run.split_end}, max_windows, min_windows, out);
 }
+
+/// Split a stretch of speech at its pauses: at least min_pause windows under
+/// pause_threshold, with audio over it on both sides, and where neither side
+/// would be shorter than min_speech windows. The parts on either side keep
+/// what is still over threshold, up to the middle of the pause.
+void SplitAtPauses(std::vector<float> const& levels, Run const& run, double threshold, double pause_threshold,
+                   int64_t min_pause, int64_t min_speech, std::vector<Run> &out) {
+	// The current part, and where it gets over pause_threshold
+	Run part = run;
+	int64_t loud_begin = run.begin;
+	int64_t last_loud = -1;
+	for (int64_t w = run.begin; w < run.end; ++w) {
+		if (levels[w] < pause_threshold) continue;
+		if (last_loud >= 0 && w - last_loud - 1 >= min_pause && last_loud + 1 - loud_begin >= min_speech) {
+			// A pause that never gets under threshold is cut in the middle,
+			// as a split is
+			const int64_t middle = (last_loud + 1 + w) / 2;
+			part.end = last_loud + 1;
+			while (part.end < middle && levels[part.end] >= threshold) ++part.end;
+			part.split_end = part.end == middle;
+			out.push_back(part);
+
+			part = run;
+			part.begin = loud_begin = w;
+			while (part.begin > middle && levels[part.begin - 1] >= threshold) --part.begin;
+			part.split_begin = part.begin == middle;
+		}
+		last_loud = w;
+	}
+
+	// A short end goes back to the part before it
+	if (loud_begin != run.begin && run.end - loud_begin < min_speech) {
+		out.back().end = run.end;
+		out.back().split_end = run.split_end;
+	}
+	else
+		out.push_back(part);
+}
 }
 
 namespace agi {
@@ -139,6 +177,13 @@ std::vector<SpeechRange> FindSpeech(AudioProvider const& audio, AudioLevels cons
 	runs.erase(std::remove_if(runs.begin(), runs.end(), [&](Run const& r) {
 		return r.end - r.begin < min_speech;
 	}), runs.end());
+
+	if (options.pause_margin > 0) {
+		std::vector<Run> split;
+		for (auto const& run : runs)
+			SplitAtPauses(levels, run, threshold, threshold + options.pause_margin, min_silence, min_speech, split);
+		runs = std::move(split);
+	}
 
 	if (options.max_duration > 0) {
 		std::vector<Run> split;

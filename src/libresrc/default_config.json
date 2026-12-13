@@ -510,6 +510,7 @@
 			"Max Duration" : 0,
 			"Min Silence" : 250,
 			"Min Speech" : 100,
+			"Pause Margin" : 15.0,
 			"Selected Lines Only" : false,
 			"Threshold" : -50.0
 		},
