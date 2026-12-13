@@ -62,6 +62,7 @@ bool ShowPlainTextImportDialog();
 void ShowAboutDialog(wxWindow *parent);
 void ShowAttachmentsDialog(wxWindow *parent, AssFile *file, agi::fs::path const& script_dir);
 void ShowAutomationDialog(agi::Context *c);
+void ShowAutoTimerDialog(agi::Context *c);
 void ShowBackupDialog(agi::Context *c);
 void ShowExportDialog(agi::Context *c);
 void ShowFontsCollectorDialog(agi::Context *c);

@@ -500,6 +500,17 @@
 				}
 			}
 		},
+		"Auto Timer" : {
+			"Auto Threshold" : true,
+			"Auto Margin" : 6.0,
+			"Lead In" : 0,
+			"Lead Out" : 0,
+			"Max Duration" : 0,
+			"Min Silence" : 250,
+			"Min Speech" : 100,
+			"Selected Lines Only" : false,
+			"Threshold" : -50.0
+		},
 		"Colour Picker" : {
 			"Mode" : 4,
 			"Recent Colours" : [

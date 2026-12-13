@@ -64,6 +64,7 @@ aegisub_src = files(
     'dialog_align.cpp',
     'dialog_attachments.cpp',
     'dialog_automation.cpp',
+    'dialog_auto_timer.cpp',
     'dialog_autosave.cpp',
     'dialog_backup.cpp',
     'dialog_colorpicker.cpp',

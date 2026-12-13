@@ -41,6 +41,7 @@
 #include "../audio_timing.h"
 #include "../compat.h"
 #include "../dialog_progress.h"
+#include "../dialogs.h"
 #include "../format.h"
 #include "../include/aegisub/context.h"
 #include "../libresrc/libresrc.h"
@@ -358,6 +359,18 @@ struct audio_speech_to_text final : public Command {
 			lines[text.first]->Text = text.second;
 		if (!texts.empty())
 			c->ass->Commit(_("speech to text"), AssFile::COMMIT_DIAG_TEXT);
+	}
+};
+
+struct audio_auto_timer final : public validate_audio_open {
+	CMD_NAME("audio/auto_timer")
+	STR_MENU("&Auto Timer...")
+	STR_DISP("Auto Timer")
+	STR_HELP("Create a line for each stretch of speech in the audio, found from its silences")
+
+	void operator()(agi::Context *c) override {
+		c->videoController->Stop();
+		ShowAutoTimerDialog(c);
 	}
 };
 
@@ -735,6 +748,7 @@ namespace cmd {
 		reg(agi::make_unique<audio_save_clip>());
 		reg(agi::make_unique<audio_extract_vocals>());
 		reg(agi::make_unique<audio_speech_to_text>());
+		reg(agi::make_unique<audio_auto_timer>());
 		reg(agi::make_unique<audio_scroll_left>());
 		reg(agi::make_unique<audio_scroll_right>());
 		reg(agi::make_unique<audio_stop>());

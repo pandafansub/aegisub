@@ -42,6 +42,7 @@ all_test_sources += [
     'tests/path.cpp',
     'tests/process.cpp',
     'tests/signals.cpp',
+    'tests/speech.cpp',
     'tests/split.cpp',
     'tests/syntax_highlight.cpp',
     'tests/thesaurus.cpp',
