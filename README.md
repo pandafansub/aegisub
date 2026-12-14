@@ -4,7 +4,7 @@ Panda Fansub's build of Aegisub. It is based on arch1t3cht's fork at
 [feature_12](https://github.com/arch1t3cht/Aegisub/releases/tag/feature_12), and everything
 feature_12 includes is still here; see that release's notes for those features.
 
-Downloads for Windows, macOS and Linux are on the [Releases](https://github.com/pandafansub/aegisub/releases) page.
+Downloads for Windows and Linux are on the [Releases](https://github.com/pandafansub/aegisub/releases) page.
 
 ## What's new
 
@@ -31,6 +31,23 @@ Downloads for Windows, macOS and Linux are on the [Releases](https://github.com/
   - In that mode, clicking the video never changes the selection.
 - **VSync off on Windows and Linux**: removes freezes of up to ~0.6 s when using the visual tools (port of
   [TypesettingTools/Aegisub#748](https://github.com/TypesettingTools/Aegisub/pull/748)).
+- **Subtitle render mode** (*Preferences > Advanced > Video*):
+  - *Exact* (default) draws the subtitles at the video's resolution, as an encode would show them.
+  - *Sharp* draws them at the size they are shown, so they stay sharp when zoomed in. It needs
+    libass; other subtitles providers always use Exact.
+
+### Audio
+
+- **Audio > Auto Timer** creates empty lines timed from the silences in the audio.
+  - The lines go at the start of the file, in time order, with the first style.
+  - It works best on extracted vocals, and warns when the audio does not look like them.
+  - It also splits at pauses that keep some breath or noise.
+- **Split at the audio**: Ctrl+right-click on the audio, the Y key or the button on the audio
+  toolbar splits the active line in two where the mouse is.
+- **Advanced split mode** (button next to karaoke mode) splits a line into several.
+  - Drag on the line to mark a part to drop; right-click one to remove it.
+  - Enter replaces the line with the parts left.
+- Where the text goes when splitting is set in *Preferences > Audio > Text when splitting lines*.
 
 ### Audio (AI)
 
@@ -44,6 +61,8 @@ Downloads for Windows, macOS and Linux are on the [Releases](https://github.com/
   - **Whisper** (default): local and free, on an NVIDIA GPU (CUDA) or the CPU.
   - **Google Cloud Speech-to-Text v2**: needs a service account key and is billed by Google.
   - **ElevenLabs Speech to Text** (Scribe): needs an API key and is billed by ElevenLabs.
+  - **Key terms**: with Whisper and ElevenLabs, a list of names and terms to recognise, one per
+    line, kept for the next time.
 
 The AI tools run in Aegisub's own Python 3.14: on Windows it comes with the installer, on Linux
 and macOS it is downloaded on first use.
